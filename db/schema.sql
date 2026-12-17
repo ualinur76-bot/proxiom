@@ -1,0 +1,194 @@
+-- Idempotent schema. Runs on every build through scripts/migrate.mjs
+
+create table if not exists settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists admins (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  password_hash text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists login_challenges (
+  id text primary key,                 -- sha256 of the cookie value
+  admin_id uuid not null references admins(id) on delete cascade,
+  code_hash text not null,
+  attempts int not null default 0,
+  expires_at timestamptz not null
+);
+
+create table if not exists sessions (
+  id text primary key,                 -- sha256 of the cookie value
+  admin_id uuid not null references admins(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+
+create table if not exists rate_limits (
+  key text primary key,
+  count int not null,
+  reset_at timestamptz not null
+);
+
+create table if not exists services (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  i18n jsonb not null,
+  price_kzt int not null check (price_kzt >= 0),
+  sort int not null default 0,
+  published boolean not null default true
+);
+
+create table if not exists projects (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  service_slug text not null,
+  i18n jsonb not null,
+  image_url text not null,
+  image_w int not null default 1900,
+  image_h int not null default 910,
+  tech text[] not null default '{}',
+  url text not null default '',
+  sort int not null default 0,
+  published boolean not null default true
+);
+
+-- optional text-free frame for the first screen
+alter table projects add column if not exists cover_url text not null default '';
+
+-- FAQ and advantages share one shape
+create table if not exists content_items (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('faq', 'advantage')),
+  i18n jsonb not null,
+  sort int not null default 0,
+  published boolean not null default true
+);
+
+create table if not exists socials (
+  id uuid primary key default gen_random_uuid(),
+  label text not null,
+  icon text not null,
+  url text not null default '',
+  sort int not null default 0,
+  published boolean not null default false
+);
+
+create table if not exists payment_methods (
+  id uuid primary key default gen_random_uuid(),
+  label text not null,
+  value text not null,
+  note text not null default '',
+  sort int not null default 0,
+  published boolean not null default true
+);
+
+create table if not exists clients (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  phone text not null unique,          -- digits only
+  email text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create sequence if not exists order_number_seq start 1001;
+
+create table if not exists orders (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique default 'PX-' || nextval('order_number_seq'),
+  client_id uuid not null references clients(id) on delete cascade,
+  service_slug text not null,
+  service_title text not null,
+  name text not null,
+  phone text not null,
+  email text not null default '',
+  description text not null,
+  budget text not null default '',
+  contact_method text not null,
+  locale text not null,
+  email_consent boolean not null default false,
+  status text not null default 'new'
+    check (status in ('new', 'in_progress', 'waiting', 'agreement', 'done', 'cancelled')),
+  payment_visible boolean not null default false,
+  chat_rev int not null default 1,     -- raise to revoke the old client link
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists orders_created_idx on orders (created_at desc);
+create index if not exists orders_status_idx on orders (status);
+create index if not exists orders_client_idx on orders (client_id);
+
+create table if not exists order_notes (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references orders(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists messages (
+  id bigint generated always as identity primary key,
+  order_id uuid not null references orders(id) on delete cascade,
+  sender text not null check (sender in ('client', 'admin')),
+  body text not null,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists messages_order_idx on messages (order_id, id);
+create index if not exists messages_unread_idx on messages (order_id) where read_at is null;
+
+create table if not exists reviews (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  rating int not null check (rating between 1 and 5),
+  body text not null,
+  locale text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists notifications (
+  id bigint generated always as identity primary key,
+  kind text not null,
+  data jsonb not null default '{}',
+  order_id uuid references orders(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+
+create table if not exists events (
+  id bigint generated always as identity primary key,
+  actor text not null,
+  action text not null,
+  data jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists email_log (
+  id bigint generated always as identity primary key,
+  kind text not null,
+  recipient text not null,
+  subject text not null,
+  html text,                           -- null for login codes, they are never stored
+  body text,
+  order_id uuid references orders(id) on delete cascade,
+  status text not null check (status in ('sent', 'failed')),
+  error text,
+  created_at timestamptz not null default now()
+);
+create index if not exists email_log_order_idx on email_log (order_id, kind, created_at desc);
+
+-- Supabase exposes the public schema over REST. Row level security with no
+-- policies closes that door; the server connects as the owner and is unaffected
+do $$
+declare t text;
+begin
+  foreach t in array array['settings','admins','login_challenges','sessions','rate_limits','services','projects',
+    'content_items','socials','payment_methods','clients','orders','order_notes','messages','reviews',
+    'notifications','events','email_log']
+  loop execute format('alter table %I enable row level security', t); end loop;
+end $$;
