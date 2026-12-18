@@ -13,7 +13,7 @@ type P = { section: string; id: string };
 async function orderDetails(id: string) {
   const order = await getOrder(id);
   const notes = await db()`select id, body, created_at from order_notes where order_id = ${id} order by created_at desc`;
-  return { ...order, notes: [...notes], chatUrl: siteUrl() + chatPath(order) };
+  return { ...order, notes: [...notes], chatUrl: siteUrl() + (await chatPath(order)) };
 }
 
 export const GET = adminRoute<P>(async (_req, { section, id }) => {

@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import { getAdmin, type Admin } from "./auth";
+import { ensureDb } from "./db";
 import { HttpError } from "./security";
 
 type Ctx<P> = { params: Promise<P> };
@@ -21,6 +22,7 @@ function assertSameOrigin(req: Request) {
 async function run(req: Request, work: () => Promise<unknown>) {
   try {
     assertSameOrigin(req);
+    await ensureDb();
     const data = await work();
     return NextResponse.json(data ?? { ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

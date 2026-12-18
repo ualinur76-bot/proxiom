@@ -7,17 +7,17 @@ import { siteUrl } from "./demo";
 import { adminUrl, renderMail, sendMail } from "./email";
 import { intl, pick, type Locale } from "./locale";
 import { logEvent, notify } from "./log";
-import { buildMessage, showPhone, type OrderInput, type Status } from "./order-form";
+import { buildMessage, showPhone, type ContactMethod, type OrderInput, type Status } from "./order-form";
 import { chatToken, HttpError } from "./security";
 
 export type Order = {
   id: string; number: string; client_id: string; service_slug: string; service_title: string; name: string; phone: string; email: string;
-  description: string; budget: string; contact_method: OrderInput["contactMethod"]; locale: Locale; email_consent: boolean;
+  description: string; budget: string; contact_method: ContactMethod; locale: Locale; email_consent: boolean;
   status: Status; payment_visible: boolean; chat_rev: number; created_at: Date; updated_at: Date;
 };
 export type Message = { id: number; sender: "client" | "admin"; body: string; created_at: Date; read_at: Date | null };
 
-export const chatPath = (o: Pick<Order, "id" | "chat_rev" | "locale">) => `/${o.locale}/order/${chatToken(o.id, o.chat_rev)}`;
+export const chatPath = async (o: Pick<Order, "id" | "chat_rev" | "locale">) => `/${o.locale}/order/${await chatToken(o.id, o.chat_rev)}`;
 const when = (d: Date, l: Locale) => new Intl.DateTimeFormat(intl[l], { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Almaty" }).format(d);
 
 export async function createOrder(input: OrderInput) {
@@ -29,14 +29,16 @@ export async function createOrder(input: OrderInput) {
   const message = buildMessage(rawDict[input.locale].order, settings.brand.teamName, pick(service.i18n, input.locale).messageName, input);
 
   const order = await sql.begin(async (tx) => {
-    // Same phone means the same client. Nothing about existing clients is sent back
-    const [client] = await tx<{ id: string }[]>`
-      insert into clients (name, phone, email) values (${input.name}, ${input.phone}, ${input.email})
-      on conflict (phone) do update set email = case when clients.email = '' then excluded.email else clients.email end returning id`;
+    // Same phone means the same client. A client who registered an Email gets letters for new requests too
+    const [client] = await tx<{ id: string; email: string | null }[]>`
+      with c as (insert into clients (name, phone) values (${input.name}, ${input.phone})
+                 on conflict (phone) do update set name = clients.name returning id, account_id)
+      select c.id, a.email from c left join accounts a on a.id = c.account_id`;
+    const email = client.email ?? "";
     const [o] = await tx<Order[]>`
       insert into orders (client_id, service_slug, service_title, name, phone, email, description, budget, contact_method, locale, email_consent)
-      values (${client.id}, ${service.slug}, ${ruText.title}, ${input.name}, ${input.phone}, ${input.email}, ${input.description}, ${input.budget},
-              ${input.contactMethod}, ${input.locale}, ${input.emailConsent && Boolean(input.email)}) returning *`;
+      values (${client.id}, ${service.slug}, ${ruText.title}, ${input.name}, ${input.phone}, ${email}, ${input.description}, ${input.budget},
+              ${input.contactMethod}, ${input.locale}, ${Boolean(email)}) returning *`;
     await tx`insert into messages (order_id, sender, body) values (${o.id}, 'client', ${message})`;
     return o;
   });
@@ -52,7 +54,7 @@ export async function createOrder(input: OrderInput) {
         title,
         rows: [
           [t.mail.number, order.number], [t.mail.date, when(order.created_at, lang)], [t.chat.type, pick(service.i18n, lang).title], [t.order.name, order.name],
-          [t.order.phone, showPhone(order.phone)], [t.order.email, order.email], [t.order.description, order.description], [t.order.budget, order.budget],
+          [t.order.phone, showPhone(order.phone)], [t.mail.email, order.email], [t.order.description, order.description], [t.order.budget, order.budget],
           [t.order.method, t.order.methods[order.contact_method]],
         ],
         button: { label: t.mail.openPanel, url: adminUrl(`orders/${order.id}`) },
@@ -62,11 +64,11 @@ export async function createOrder(input: OrderInput) {
       const c = rawDict[order.locale], heading = fill(c.mail.orderClient, { number: order.number });
       await sendMail({
         kind: "order_client", to: order.email, subject: heading, orderId: order.id,
-        ...(await renderMail({ title: heading, intro: c.mail.orderClientLead, rows: [[c.chat.type, pick(service.i18n, order.locale).title], [c.mail.date, when(order.created_at, order.locale)]], button: { label: c.mail.openChat, url: url + chatPath(order) }, footer: c.mail.auto })),
+        ...(await renderMail({ title: heading, intro: c.mail.orderClientLead, rows: [[c.chat.type, pick(service.i18n, order.locale).title], [c.mail.date, when(order.created_at, order.locale)]], button: { label: c.mail.openChat, url: url + (await chatPath(order)) }, footer: c.mail.auto })),
       });
     }
   });
-  return { number: order.number, chat: chatPath(order) };
+  return { number: order.number, chat: await chatPath(order), registered: order.email_consent };
 }
 
 export async function getOrder(id: string) {
@@ -83,9 +85,9 @@ export async function readMessages(orderId: string, reader: Message["sender"]) {
   return sql<Message[]>`select id, sender, body, created_at, read_at from messages where order_id = ${orderId} order by id desc limit 300`.then((r) => [...r].reverse());
 }
 
-/** At most one letter per conversation in 15 minutes, otherwise a live chat floods the inbox. */
+/** The team gets at most one letter per conversation in 5 minutes, otherwise a live chat floods the inbox. */
 async function recentlyMailed(orderId: string, kind: string) {
-  const [r] = await db()`select 1 from email_log where order_id = ${orderId} and kind = ${kind} and status = 'sent' and created_at > now() - interval '15 minutes' limit 1`;
+  const [r] = await db()`select 1 from email_log where order_id = ${orderId} and kind = ${kind} and status = 'sent' and created_at > now() - interval '5 minutes' limit 1`;
   return Boolean(r);
 }
 
@@ -104,9 +106,9 @@ export async function addMessage(order: Order, sender: Message["sender"], text: 
       const t = rawDict[settings.mail.locale], title = fill(t.mail.messageTeam, { number: order.number });
       await sendMail({ kind: "message_team", to: settings.mail.notifyTo, subject: title, orderId: order.id, ...(await renderMail({ title, intro: text, rows: [[t.order.name, order.name], [t.order.phone, showPhone(order.phone)]], button: { label: t.mail.openPanel, url: adminUrl(`chats/${order.id}`) } })) });
     } else if (order.email_consent) {
-      if (await recentlyMailed(order.id, "message_client")) return;
+      // every reply of the team reaches the client's mailbox
       const t = rawDict[order.locale], title = fill(t.mail.messageClient, { number: order.number });
-      await sendMail({ kind: "message_client", to: order.email, subject: title, orderId: order.id, ...(await renderMail({ title, intro: text, button: { label: t.mail.openChat, url: siteUrl() + chatPath(order) }, footer: t.mail.auto })) });
+      await sendMail({ kind: "message_client", to: order.email, subject: title, orderId: order.id, ...(await renderMail({ title, intro: text, button: { label: t.mail.openChat, url: siteUrl() + (await chatPath(order)) }, footer: t.mail.auto })) });
     }
   });
 }
@@ -118,7 +120,7 @@ export async function setStatus(order: Order, status: Status, actor: string) {
   await logEvent(actor, "order_status", { number: order.number, from: order.status, to: status });
   if (order.email_consent) after(async () => {
     const t = rawDict[order.locale], title = fill(t.mail.statusClient, { number: order.number, status: t.status[status] });
-    await sendMail({ kind: "status_client", to: order.email, subject: title, orderId: order.id, ...(await renderMail({ title, button: { label: t.mail.openChat, url: siteUrl() + chatPath(order) }, footer: t.mail.auto })) });
+    await sendMail({ kind: "status_client", to: order.email, subject: title, orderId: order.id, ...(await renderMail({ title, button: { label: t.mail.openChat, url: siteUrl() + (await chatPath(order)) }, footer: t.mail.auto })) });
   });
 }
 

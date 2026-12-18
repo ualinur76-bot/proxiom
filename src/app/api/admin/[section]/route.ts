@@ -11,6 +11,8 @@ import { statuses } from "@/lib/order-form";
 import { settingsSchemas, type SettingsKey } from "@/lib/resources";
 import { HttpError } from "@/lib/security";
 import { uploadImage } from "@/lib/upload";
+import { database } from "@/lib/database";
+import { letter, newsletterInfo, sendNewsletter } from "@/lib/newsletter";
 
 type P = { section: string };
 const PAGE = 25;
@@ -66,9 +68,10 @@ async function orders(q: URLSearchParams) {
 async function clients(q: URLSearchParams) {
   const sql = db();
   const search = (q.get("q") ?? "").trim().slice(0, 100), digits = search.replace(/\D/g, "");
-  return sql`select c.*, count(o.id) as orders, max(o.created_at) as last_order from clients c left join orders o on o.client_id = c.id
+  return sql`select c.*, a.email as account_email, a.news, count(o.id) as orders, max(o.created_at) as last_order
+    from clients c left join orders o on o.client_id = c.id left join accounts a on a.id = c.account_id
     ${search ? sql`where c.name ilike ${like(search)} or c.email ilike ${like(search)} ${digits.length >= 3 ? sql`or c.phone like ${like(digits)}` : sql``}` : sql``}
-    group by c.id order by c.created_at desc limit 300`.then((r) => [...r]);
+    group by c.id, a.email, a.news order by c.created_at desc limit 300`.then((r) => [...r]);
 }
 
 async function chats(q: URLSearchParams) {
@@ -93,6 +96,8 @@ export const GET = adminRoute<P>(async (req, { section }) => {
     case "notifications": return sql`select * from notifications order by id desc limit 100`.then((r) => [...r]);
     case "settings": return getSettings();
     case "events": return sql`select * from events order by id desc limit 200`.then((r) => [...r]);
+    case "newsletter": return newsletterInfo();
+    case "db": return database(q);
     case "emails": return sql`select id, kind, recipient, subject, status, error, created_at, (html is not null) as can_retry from email_log order by id desc limit 200`.then((r) => [...r]);
   }
   throw new HttpError(404, "not_found");
@@ -104,6 +109,7 @@ export const POST = adminRoute<P>(async (req, { section }, admin) => {
   const sql = db();
   switch (section) {
     case "upload": return uploadImage(req, admin.email);
+    case "newsletter": return sendNewsletter(await body(req, letter), admin.email);
     case "notifications": return void (await sql`update notifications set read_at = now() where read_at is null`);
     case "password": {
       const p = await body(req, password);

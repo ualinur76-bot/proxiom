@@ -99,7 +99,7 @@ export function OrderCard({ id }: { id: string }) {
   );
 }
 
-type Client = { id: string; name: string; phone: string; email: string; created_at: string; orders: number; last_order: string | null };
+type Client = { id: string; name: string; phone: string; email: string; account_email: string | null; news: boolean | null; created_at: string; orders: number; last_order: string | null };
 export function Clients() {
   const { t, date, ask } = useAdmin();
   const [q, setQ] = useState("");
@@ -109,9 +109,9 @@ export function Clients() {
       <div className="filters"><input type="search" aria-label={t.search} placeholder={t.search} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {data && (data.length === 0 ? <p className="box muted">{q ? t.nothing : t.empty}</p> : (
         <div className="box flush"><table className="list">
-          <thead><tr><th>{t.client}</th><th>{t.phone}</th><th>{t.email}</th><th>{t.ordersCount}</th><th>{t.lastOrder}</th><th /></tr></thead>
+          <thead><tr><th>{t.client}</th><th>{t.phone}</th><th>{t.accountEmail}</th><th>{t.ordersCount}</th><th>{t.lastOrder}</th><th /></tr></thead>
           <tbody>{data.map((c) => (
-            <tr key={c.id}><td data-l={t.client}><b>{c.name}</b></td><td data-l={t.phone}>{showPhone(c.phone)}</td><td data-l={t.email}>{c.email || "-"}</td><td data-l={t.ordersCount}>{c.orders}</td><td data-l={t.lastOrder}>{c.last_order ? date(c.last_order) : "-"}</td>
+            <tr key={c.id}><td data-l={t.client}><b>{c.name}</b></td><td data-l={t.phone}>{showPhone(c.phone)}</td><td data-l={t.accountEmail}>{c.account_email ?? (c.email || "-")}{c.news && <small>{t.newsYes}</small>}</td><td data-l={t.ordersCount}>{c.orders}</td><td data-l={t.lastOrder}>{c.last_order ? date(c.last_order) : "-"}</td>
               <td className="acts"><Link className="b" href={`/admin/orders?q=${c.phone}`}>{t.showOrders}</Link><button className="b danger" onClick={() => ask({ text: fill(t.deleteClientAsk, { name: c.name }), action: t.delete, danger: true, run: async () => { await api(`/api/admin/clients/${c.id}`, undefined, "DELETE"); reload(); } })}>{t.delete}</button></td></tr>
           ))}</tbody></table></div>
       ))}

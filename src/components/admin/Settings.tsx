@@ -35,20 +35,6 @@ function PerLanguage({ label, value, set, area }: { label: string; value: Record
   return <fieldset><legend>{label}</legend>{locales.map((l) => <label key={l} className="f lang-f"><span>{localeNames[l]}</span>{area ? <textarea rows={2} value={value[l]} onChange={(e) => set({ ...value, [l]: e.target.value })} /> : <input value={value[l]} onChange={(e) => set({ ...value, [l]: e.target.value })} />}</label>)}</fieldset>;
 }
 
-export function ContactSettings() {
-  const { t } = useAdmin();
-  return (
-    <Group k="contacts" title={t.contactData} hint={t.contactHint}>{(v, set) => (
-      <>
-        <label className="f"><span>{t.phone}</span><input type="tel" placeholder="+7" value={v.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
-        <label className="switch"><input type="checkbox" checked={v.phonePublished} onChange={(e) => set({ phonePublished: e.target.checked })} /><span>{t.published}</span></label>
-        <label className="f"><span>{t.email}</span><input type="email" value={v.email} onChange={(e) => set({ email: e.target.value })} /></label>
-        <label className="switch"><input type="checkbox" checked={v.emailPublished} onChange={(e) => set({ emailPublished: e.target.checked })} /><span>{t.published}</span></label>
-      </>
-    )}</Group>
-  );
-}
-
 export function PaymentNote() {
   const { t } = useAdmin();
   return <Group k="payment" title={t.payNote}>{(v, set) => <PerLanguage label="" area value={v.note} set={(note) => set({ note })} />}</Group>;

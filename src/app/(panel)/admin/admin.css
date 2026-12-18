@@ -61,3 +61,13 @@ dialog { border: 0; margin: auto; padding: 24px; color: var(--ink); width: min(7
   .chats { height: calc(100dvh - 90px); } .dialogs a { padding-block: 14px; } input, select, textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.db-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.db-tables .box { margin: 0; text-align: left; display: grid; gap: 4px; } .db-tables .box:hover { background: #f6f8fb; } .db-tables span { color: var(--steel); }
+.db-name { display: flex; align-items: baseline; gap: 10px; } .db-name small { display: inline; }
+.db-scroll { overflow: auto !important; max-height: calc(100dvh - 260px); }
+.db-table { border-collapse: collapse; font-size: .88rem; min-width: 100%; }
+.db-table th { position: sticky; top: 0; background: #f2f5f9; text-align: left; white-space: nowrap; }
+.db-table th button { padding: 10px 12px; font-weight: 650; color: var(--steel); }
+.db-table td { padding: 8px 12px; border-top: 1px solid var(--line); white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.db-table tbody tr:hover { background: #f6f8fb; }

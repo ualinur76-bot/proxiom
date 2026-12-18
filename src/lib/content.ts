@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import * as seed from "@db/seed-data.mjs";
-import { db, hasDatabase } from "./db";
+import { db, ensureDb, hasDatabase } from "./db";
 import type { I18n, Locale } from "./locale";
 
 export type ServiceText = { title: string; messageName: string; short: string; description: string; features: string[]; fits: string };
@@ -27,6 +27,7 @@ export type Settings = {
 /** The single source of contacts, names and rates. Nothing is duplicated in templates. */
 export const getSettings = cache(async (): Promise<Settings> => {
   if (!hasDatabase()) return seed.settings as Settings;
+  await ensureDb();
   const rows = await db()<{ key: string; value: object }[]>`select key, value from settings`;
   const out = structuredClone(seed.settings) as Record<string, object>;
   for (const r of rows) out[r.key] = { ...out[r.key], ...r.value };

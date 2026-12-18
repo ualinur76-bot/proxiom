@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AccountControls, AccountLogin } from "@/components/AccountForms";
+import { accountOrders, getAccount } from "@/lib/account";
+import { fill, intl } from "@/lib/locale";
+import { siteView } from "@/lib/site-view";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ unsubscribed?: string }> };
+
+export default async function AccountPage({ params, searchParams }: Props) {
+  const v = await siteView((await params).locale);
+  const { t, locale } = v;
+  const account = await getAccount();
+  const orders = account ? await accountOrders(account) : [];
+  const date = new Intl.DateTimeFormat(intl[locale], { dateStyle: "long", timeZone: "Asia/Almaty" });
+  const type = (slug: string, fallback: string) => v.services.find((s) => s.slug === slug)?.title ?? fallback;
+  return (
+    <div className="wrap inner account-page">
+      <h1>{t.account.title}</h1>
+      {(await searchParams).unsubscribed && <p className="note-box" role="status">{t.account.unsubscribed}</p>}
+      {!account ? (
+        <div className="account-login"><AccountLogin t={t.account} errors={t.errors} locale={locale} /></div>
+      ) : (
+        <>
+          <p className="muted">{fill(t.account.signedAs, { email: account.email })}</p>
+          <AccountControls t={t.account} news={account.news} />
+          <h2>{t.account.orders}</h2>
+          {orders.length === 0 ? <p className="muted">{t.account.noOrders}</p> : (
+            <ul className="account-orders">
+              {orders.map((o) => (
+                <li key={o.id}>
+                  <Link href={o.chat} prefetch={false}>
+                    <b>{o.number}</b><span>{type(o.service_slug, o.service_title)}</span>
+                    <span className="tag-status" data-status={o.status}>{t.status[o.status]}</span>
+                    <small>{date.format(o.created_at)}</small><em>{t.account.open}</em>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ import { Logo } from "../Logo";
 import { usePoll } from "../usePoll";
 import { useAdmin, useLoad } from "./context";
 
-const groups: AdminKey[][] = [["overview", "orders", "clients", "chats"], ["services", "projects", "reviews", "advantages", "faq"], ["contacts", "payments", "settings", "logs"]];
+const groups: AdminKey[][] = [["overview", "orders", "clients", "chats", "newsletter"], ["services", "projects", "reviews", "advantages", "faq"], ["contacts", "payments", "settings", "database", "logs"]];
 type Badges = { orders: number; chats: number; reviews: number; notifications: number };
 type Note = { id: number; kind: string; data: Record<string, string>; order_id: string | null; created_at: string; read_at: string | null };
 
@@ -39,7 +39,7 @@ function NotificationList({ count, onRead, close }: { count: number; onRead: () 
   const { t, status, date, fail } = useAdmin();
   const { data, reload } = useLoad<Note[]>("/api/admin/notifications");
   const text = (n: Note) => fill(t[`n_${n.kind}` as AdminKey] ?? n.kind, { ...n.data, to: status[n.data.to as keyof typeof status] ?? n.data.to ?? "" });
-  const href = (n: Note) => (n.kind === "new_review" ? "/admin/reviews" : n.kind === "email_failed" ? "/admin/logs" : n.kind === "new_message" ? `/admin/chats/${n.order_id}` : `/admin/orders/${n.order_id}`);
+  const href = (n: Note) => (n.kind === "new_review" ? "/admin/reviews" : n.kind === "email_failed" ? "/admin/logs" : n.kind === "new_account" ? `/admin/orders/${n.order_id}` : n.kind === "new_message" ? `/admin/chats/${n.order_id}` : `/admin/orders/${n.order_id}`);
   return (
     <div className="bell-list">
       <div className="bell-head"><b>{t.notifications}</b>{count > 0 && <button className="link" onClick={async () => { try { await api("/api/admin/notifications", {}); reload(); onRead(); } catch (e) { fail(e); } }}>{t.markRead}</button>}</div>

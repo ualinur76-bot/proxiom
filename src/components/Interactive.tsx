@@ -7,6 +7,8 @@ import type { Dict } from "@/i18n";
 import { api, ApiError } from "@/lib/client";
 import { fill, localeNames, locales, type Locale } from "@/lib/locale";
 import { Icon } from "./Icon";
+import { HashLink } from "./Nav";
+import { shotVars } from "./PageShot";
 import { OrderButton } from "./Order";
 
 export function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
@@ -28,7 +30,7 @@ export function MobileMenu({ links, t, children }: { links: [string, string][]; 
     <>
       <button type="button" className="icon-btn burger" aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? t.close : t.menu} onClick={() => setOpen(!open)}><Icon name={open ? "close" : "menu"} size={26} /></button>
       <div id="mobile-menu" className="mobile-menu" data-open={open || undefined} inert={!open}>
-        <div><nav>{links.map(([href, label]) => <Link key={href} href={href} onClick={() => setOpen(false)}>{label}</Link>)}</nav>{children}</div>
+        <div><nav>{links.map(([href, label]) => <HashLink key={href} href={href} onNavigate={() => setOpen(false)}>{label}</HashLink>)}</nav>{children}</div>
       </div>
     </>
   );
@@ -106,17 +108,18 @@ export function ReviewForm({ t, errors, locale }: { t: Dict["reviews"]; errors: 
   );
 }
 
+/** The project page: the frame scrolls through the site, the button opens the whole page to read. */
 export function Zoom({ src, w, h, alt, label, close }: { src: string; w: number; h: number; alt: string; label: string; close: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button type="button" className="zoom" onClick={() => ref.current?.showModal()} aria-label={label}>
-        <Image src={src} width={w} height={h} alt={alt} sizes="(min-width: 1400px) 1330px, 94vw" quality={85} preload />
+      <button type="button" className="zoom work-shot" style={shotVars(w, h)} onClick={() => ref.current?.showModal()} aria-label={label}>
+        <Image src={src} width={w} height={h} alt={alt} sizes="(min-width: 1400px) 1330px, 94vw" quality={75} preload />
         <span className="zoom-hint"><Icon name="zoom" /></span>
       </button>
-      <dialog ref={ref} className="dialog lightbox" aria-label={alt} onClick={() => ref.current?.close()}>
-        <button type="button" className="icon-btn dialog-x" aria-label={close}><Icon name="close" /></button>
-        <Image src={src} width={w} height={h} alt={alt} sizes="100vw" quality={85} />
+      <dialog ref={ref} className="dialog lightbox" aria-label={alt} onClick={(e) => e.target === e.currentTarget && ref.current?.close()}>
+        <button type="button" className="icon-btn dialog-x" aria-label={close} onClick={() => ref.current?.close()}><Icon name="close" /></button>
+        <Image src={src} width={w} height={h} alt={alt} sizes="(min-width: 1300px) 1265px, 100vw" quality={80} />
       </dialog>
     </>
   );

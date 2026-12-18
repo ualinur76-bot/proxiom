@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { Facets } from "@/components/Facets";
 import { Icon } from "@/components/Icon";
+import { HashLink } from "@/components/Nav";
+import { PageShot } from "@/components/PageShot";
 import { Quiz, ReviewForm } from "@/components/Interactive";
 import { OrderButton, OrderForm } from "@/components/Order";
 import { Schematic } from "@/components/Schematic";
@@ -28,7 +29,7 @@ export default async function Home({ params }: Props) {
   });
   const org = {
     "@context": "https://schema.org", "@type": "ProfessionalService", name: team, url: `${siteUrl()}/${locale}`, image: `${siteUrl()}/og-${locale}.png`,
-    ...(v.phone && { telephone: v.phone }), ...(v.email && { email: v.email }), ...(v.socials.length && { sameAs: v.socials.map((s) => s.url) }),
+    ...(v.socials.length && { sameAs: v.socials.map((s) => s.url) }),
     makesOffer: services.map((s) => ({ "@type": "Offer", priceSpecification: { "@type": "PriceSpecification", minPrice: s.priceKzt, priceCurrency: "KZT" }, itemOffered: { "@type": "Service", name: s.title, description: s.short } })),
   };
   const faqLd = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.title, acceptedAnswer: { "@type": "Answer", text: f.body } })) };
@@ -43,8 +44,8 @@ export default async function Home({ params }: Props) {
           <h1>{title}</h1>
           <p>{lead}</p>
           <div className="row">
-            <OrderButton badge={t.hero.badge}>{t.hero.order}</OrderButton>
-            <Link className="btn ghost" href="#work">{t.hero.work}</Link>
+            <OrderButton>{t.hero.order}</OrderButton>
+            <HashLink className="btn ghost" href={`/${locale}#work`}>{t.hero.work}</HashLink>
           </div>
         </div>
         <Facets items={facets} label={t.hero.facets} />
@@ -57,9 +58,7 @@ export default async function Home({ params }: Props) {
             <div className="work-grid">
               {projects.map((p) => (
                 <article key={p.slug} className="work-item reveal">
-                  <Link href={p.href} className="work-shot" aria-label={`${p.title}. ${t.work.details}`}>
-                    <Image src={p.image} width={p.w} height={p.h} alt={`${p.type}: ${p.title}`} sizes="(min-width: 900px) 55vw, 94vw" />
-                  </Link>
+                  <PageShot href={p.href} label={`${p.title}. ${t.work.details}`} src={p.image} w={p.w} h={p.h} alt={`${p.type}: ${p.title}`} sizes="(min-width: 900px) 55vw, 94vw" />
                   <div className="work-info">
                     <h3><Link href={p.href}>{p.title}</Link></h3>
                     <p className="work-type">{p.type}</p>

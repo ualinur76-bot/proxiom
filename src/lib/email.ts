@@ -13,7 +13,7 @@ export const emailProvider = () =>
 
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ").trim(); // no header injection
 const word = (s: string) => `=?UTF-8?B?${Buffer.from(clean(s)).toString("base64")}?=`;
-const b64 = (s: string) => Buffer.from(s).toString("base64").replace(/.{76}/g, "$&\r\n");
+const b64 = (s: string) => (Buffer.from(s).toString("base64").match(/.{1,76}/g) ?? []).join("\r\n");
 
 async function viaGmail(mail: Mail, fromName: string) {
   const auth = await fetch("https://oauth2.googleapis.com/token", {
@@ -73,9 +73,10 @@ export async function sendMail(mail: Mail): Promise<boolean> {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Branded template. Names and contacts come from the database at the moment of sending. */
-export async function renderMail(o: { title: string; intro?: string; rows?: [string, string][]; code?: string; button?: { label: string; url: string }; footer?: string }) {
-  const { brand, contacts } = await getSettings();
-  const contact = [contacts.phonePublished && contacts.phone, contacts.emailPublished && contacts.email].filter(Boolean) as string[];
+export async function renderMail(o: { title: string; intro?: string; rows?: [string, string][]; code?: string; button?: { label: string; url: string }; footer?: string; unsubscribe?: { label: string; url: string } }) {
+  const { brand } = await getSettings();
+  // contacts come from the same list as on the site: Settings, Contacts and social media
+  const contact = (await db()<{ label: string }[]>`select label from socials where published and url <> '' order by sort, label`).map((r) => r.label);
   const font = "font-family:Geologica,'Segoe UI',Arial,sans-serif";
   const rows = (o.rows ?? []).filter(([, v]) => v);
   const html = `<!doctype html><html><body style="margin:0;background:#e4eaf1;${font};color:#0e1a33">
@@ -89,9 +90,9 @@ ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspa
     .map(([k, v]) => `<tr><td style="padding:11px 16px 11px 0;border-top:1px solid #d5dde7;color:#526380;font-size:14px;vertical-align:top;width:150px">${esc(k)}</td><td style="padding:11px 0;border-top:1px solid #d5dde7;font-size:15px;line-height:1.5;white-space:pre-line;word-break:break-word">${esc(v)}</td></tr>`)
     .join("")}</table>` : ""}
 ${o.button ? `<a href="${esc(o.button.url)}" style="display:inline-block;background:#ffce1f;color:#0e1a33;font-size:16px;font-weight:700;text-decoration:none;padding:14px 24px">${esc(o.button.label)}</a>` : ""}
-</td></tr><tr><td style="padding:18px 32px;background:#f4f7fa;color:#526380;font-size:13px;line-height:1.6">${o.footer ? `${esc(o.footer)}<br>` : ""}${[brand.teamName, ...contact].map(esc).join("<br>")}</td></tr>
+</td></tr><tr><td style="padding:18px 32px;background:#f4f7fa;color:#526380;font-size:13px;line-height:1.6">${o.footer ? `${esc(o.footer)}<br>` : ""}${[brand.teamName, ...contact].map(esc).join("<br>")}${o.unsubscribe ? `<br><br><a href="${esc(o.unsubscribe.url)}" style="color:#526380">${esc(o.unsubscribe.label)}</a>` : ""}</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [o.title, o.intro, o.code, ...rows.map(([k, v]) => `${k}: ${v}`), o.button && `${o.button.label}: ${o.button.url}`, o.footer, [brand.teamName, ...contact].join(", ")].filter(Boolean).join("\n\n");
+  const text = [o.title, o.intro, o.code, ...rows.map(([k, v]) => `${k}: ${v}`), o.button && `${o.button.label}: ${o.button.url}`, o.footer, [brand.teamName, ...contact].join(", "), o.unsubscribe && `${o.unsubscribe.label}: ${o.unsubscribe.url}`].filter(Boolean).join("\n\n");
   return { html, text };
 }
 

@@ -1,4 +1,6 @@
--- Idempotent schema. Runs on every build through scripts/migrate.mjs
+// Idempotent schema, shared by the build script and the running site
+export const schema = `
+-- Idempotent schema. Runs on every build and on the first request of a new version
 
 create table if not exists settings (
   key text primary key,
@@ -182,6 +184,52 @@ create table if not exists email_log (
 );
 create index if not exists email_log_order_idx on email_log (order_id, kind, created_at desc);
 
+create table if not exists meta (
+  key text primary key,
+  value text not null
+);
+
+-- client accounts: Email confirmed with a one-time code, no password
+create table if not exists accounts (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  locale text not null default 'ru',
+  news boolean not null default false,
+  created_at timestamptz not null default now(),
+  last_login_at timestamptz
+);
+alter table clients add column if not exists account_id uuid references accounts(id) on delete set null;
+create index if not exists clients_account_idx on clients (account_id);
+
+create table if not exists account_challenges (
+  id text primary key,                 -- sha256 of the cookie value
+  email text not null,
+  purpose text not null check (purpose in ('register', 'login')),
+  order_id uuid references orders(id) on delete cascade,
+  news boolean not null default false,
+  locale text not null default 'ru',
+  code_hash text not null,
+  attempts int not null default 0,
+  expires_at timestamptz not null
+);
+
+create table if not exists account_sessions (
+  id text primary key,                 -- sha256 of the cookie value
+  account_id uuid not null references accounts(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+
+create table if not exists newsletters (
+  id bigint generated always as identity primary key,
+  subject text not null,
+  body text not null,
+  recipients int not null default 0,
+  sent int not null default 0,
+  failed int not null default 0,
+  created_at timestamptz not null default now()
+);
+
 -- Supabase exposes the public schema over REST. Row level security with no
 -- policies closes that door; the server connects as the owner and is unaffected
 do $$
@@ -189,6 +237,7 @@ declare t text;
 begin
   foreach t in array array['settings','admins','login_challenges','sessions','rate_limits','services','projects',
     'content_items','socials','payment_methods','clients','orders','order_notes','messages','reviews',
-    'notifications','events','email_log']
+    'notifications','events','email_log','meta','accounts','account_challenges','account_sessions','newsletters']
   loop execute format('alter table %I enable row level security', t); end loop;
 end $$;
+`;

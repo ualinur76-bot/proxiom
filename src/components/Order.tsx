@@ -5,10 +5,11 @@ import type { Dict } from "@/i18n";
 import { api, ApiError, copy } from "@/lib/client";
 import { fill, type Locale } from "@/lib/locale";
 import { buildMessage, contactMethods, orderSchema, showPhone, type OrderInput } from "@/lib/order-form";
+import { ConnectEmail } from "./AccountForms";
 import { Icon } from "./Icon";
 
 export type OrderService = { slug: string; title: string; messageName: string; price: string };
-type Shared = { t: Dict["order"]; errors: Dict["errors"]; close: string; services: OrderService[]; locale: Locale; team: string };
+type Shared = { t: Dict["order"]; account: Dict["account"]; errors: Dict["errors"]; close: string; services: OrderService[]; locale: Locale; team: string };
 const Context = createContext<(Shared & { open: (slug?: string) => void }) | null>(null);
 const useOrder = () => useContext(Context)!;
 
@@ -41,10 +42,10 @@ export function OrderButton({ slug, className = "btn", children, badge }: { slug
   return badge ? <span className="with-badge">{button}<span className="badge">{badge}</span></span> : button;
 }
 
-const empty = { name: "", phone: "", email: "", description: "", budget: "", contactMethod: "whatsapp" as OrderInput["contactMethod"], consent: false, emailConsent: false, website: "" };
+const empty = { name: "", phone: "", description: "", budget: "", contactMethod: "whatsapp" as OrderInput["contactMethod"], consent: false, website: "" };
 
 export function OrderForm({ slug, heading }: { slug?: string; heading?: string }) {
-  const { t, errors, services, locale, team } = useOrder();
+  const { t, account, errors, services, locale, team } = useOrder();
   const id = useId();
   const top = useRef<HTMLDivElement>(null);
   const [v, setV] = useState({ ...empty, serviceSlug: slug ?? services[0]?.slug ?? "" });
@@ -53,7 +54,7 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [result, setResult] = useState<{ number: string; chat: string }>();
+  const [result, setResult] = useState<{ number: string; chat: string; registered: boolean }>();
   const set = (patch: Partial<typeof v>) => {
     setV({ ...v, ...patch });
     setBad(bad.filter((f) => !(f in patch)));
@@ -112,6 +113,7 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
           <Link className="btn" href={result.chat} prefetch={false}>{t.openChat}</Link>
           <button type="button" className="btn ghost" onClick={() => copyText(link)}>{copied ? t.copied : t.copyLink}</button>
         </div>
+        {result.registered ? <p className="muted">{account.connected}</p> : <ConnectEmail token={result.chat.split("/").pop()!} t={account} errors={errors} locale={locale} />}
       </div>
     );
   }
@@ -150,7 +152,6 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
           <input {...p} type="tel" autoComplete="tel" placeholder="+7 (___) ___-__-__" maxLength={30} value={v.phone} onChange={(e) => set({ phone: e.target.value })}
             onBlur={() => { const d = v.phone.replace(/\D/g, ""); if (d.length === 11) set({ phone: showPhone(d.replace(/^8/, "7")) }); }} />
         ))}
-        {field("email", t.email, (p) => <input {...p} type="email" autoComplete="email" maxLength={200} value={v.email} onChange={(e) => set({ email: e.target.value })} />, v.contactMethod !== "email")}
         {field("budget", t.budget, (p) => <input {...p} maxLength={80} placeholder={t.budgetHint} value={v.budget} onChange={(e) => set({ budget: e.target.value })} />, true)}
       </div>
       {field("description", t.description, (p) => <textarea {...p} rows={3} maxLength={3000} placeholder={t.descriptionHint} value={v.description} onChange={(e) => set({ description: e.target.value })} />)}
@@ -169,7 +170,6 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
           <span>{t.consent}. <Link href={`/${locale}/legal/consent`} target="_blank">{t.consentLink}</Link></span>
         </label>
         {bad.includes("consent") && <p className="field-error">{errors.consent}</p>}
-        {v.email && <label className="check"><input type="checkbox" checked={v.emailConsent} onChange={(e) => set({ emailConsent: e.target.checked })} /><span>{t.mailConsent}</span></label>}
       </div>
       <p className="form-error" role="alert">{failure || (bad.length > 0 && errors.validation)}</p>
       <button className="btn wide">{t.preview}</button>

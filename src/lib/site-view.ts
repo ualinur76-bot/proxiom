@@ -32,7 +32,5 @@ export async function siteView(raw: string) {
     advantages: site.advantages.map((i) => ({ id: i.id, ...tidyDeep(pick(i.i18n, locale)) })),
     faq: site.faq.map((i) => ({ id: i.id, ...tidyDeep(pick(i.i18n, locale)) })),
     reviews: site.reviews,
-    phone: settings.contacts.phonePublished ? settings.contacts.phone : "",
-    email: settings.contacts.emailPublished ? settings.contacts.email : "",
   };
 }

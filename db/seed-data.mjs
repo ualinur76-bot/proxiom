@@ -138,7 +138,7 @@ export const services = [
 export const projects = [
   {
     slug: "start-academy", service_slug: "landing", sort: 1,
-    image_url: "/portfolio/start-academy.webp", cover_url: "/portfolio/start-academy-cover.webp", tech: ["HTML", "CSS", "JavaScript", "Vercel"],
+    image_url: "/portfolio/start-academy-page.webp", image_w: 1265, image_h: 7466, cover_url: "/portfolio/start-academy-cover.webp", tech: ["HTML", "CSS", "JavaScript", "Vercel"],
     url: "https://test-mu-three-79.vercel.app/",
     i18n: {
       ru: { title: "Академия «Старт»", description: "Страница футбольной академии ведёт родителей к одному шагу: записать ребёнка на бесплатный отбор. Короткий тест подбирает группу по возрасту" },
@@ -148,7 +148,7 @@ export const projects = [
   },
   {
     slug: "chelka", service_slug: "business-card", sort: 2,
-    image_url: "/portfolio/chelka.webp", cover_url: "/portfolio/chelka-cover.webp", tech: ["Next.js", "React", "Vercel"],
+    image_url: "/portfolio/chelka-page.webp", image_w: 1265, image_h: 6340, cover_url: "/portfolio/chelka-cover.webp", tech: ["Next.js", "React", "Vercel"],
     url: "https://test2-gilt-six.vercel.app/",
     i18n: {
       ru: { title: "Парикмахерская «Чёлка»", description: "Услуги, цены, мастера и контакты салона в Кызылорде. Клиент сам выбирает мастера и свободное время" },
@@ -158,7 +158,7 @@ export const projects = [
   },
   {
     slug: "qamyr", service_slug: "catalog", sort: 3,
-    image_url: "/portfolio/qamyr.webp", cover_url: "/portfolio/qamyr-cover.webp", tech: ["Next.js", "React", "Vercel"],
+    image_url: "/portfolio/qamyr-page.webp", image_w: 1265, image_h: 5677, cover_url: "/portfolio/qamyr-cover.webp", tech: ["Next.js", "React", "Vercel"],
     url: "https://test-3-silk-two.vercel.app/ru",
     i18n: {
       ru: { title: "Пиццерия Qamyr", description: "Меню с фото и ценами, комбо, конструктор своей пиццы и условия доставки по районам Алматы" },
@@ -168,7 +168,7 @@ export const projects = [
   },
   {
     slug: "nova-residence", service_slug: "promo", sort: 4,
-    image_url: "/portfolio/nova-residence.webp", cover_url: "/portfolio/nova-residence-cover.webp", tech: ["Next.js", "React", "Vercel"],
+    image_url: "/portfolio/nova-residence-page.webp", image_w: 1265, image_h: 5624, cover_url: "/portfolio/nova-residence-cover.webp", tech: ["Next.js", "React", "Vercel"],
     url: "https://test4-omega-ashy.vercel.app/",
     i18n: {
       ru: { title: "NOVA Residence", description: "Презентация жилого комплекса: фасады, галерея, этапы строительства и заявка на консультацию. Три языка" },
@@ -192,14 +192,17 @@ export const faq = [
   { ru: ["Цена на сайте окончательная?", "Это начальная цена. Итоговая сумма зависит от числа страниц, материалов и функций. Мы называем её до начала работы"], kk: ["Сайттағы баға түпкілікті ме?", "Бұл бастапқы баға. Қорытынды сома беттер санына, материалдар мен функцияларға байланысты. Оны жұмыс басталғанға дейін айтамыз"], en: ["Is the price on the site final?", "It is a starting price. The total depends on the number of pages, materials and features. We name it before work starts"] },
   { ru: ["Как понять, какой тип сайта мне нужен?", "Ответьте на три вопроса в подборе сайта на этой странице. Если сомневаетесь, опишите задачу в заявке, и мы подскажем"], kk: ["Маған қандай сайт керегін қалай түсінемін?", "Осы беттегі сайт таңдау бөлімінде үш сұраққа жауап беріңіз. Күмәндансаңыз, міндетті өтінімде сипаттаңыз, біз кеңес береміз"], en: ["How do I know which type I need?", "Answer three questions in the site picker on this page. If you are unsure, describe the task in your request and we will advise"] },
   { ru: ["Что будет после заявки?", "Вы получите номер и личную ссылку на чат. Мы ответим там или удобным вам способом связи"], kk: ["Өтінімнен кейін не болады?", "Сіз нөмір мен чатқа жеке сілтеме аласыз. Біз сонда немесе сізге ыңғайлы байланыс тәсілімен жауап береміз"], en: ["What happens after I send a request?", "You get a number and a private chat link. We reply there or through the contact method you chose"] },
-  { ru: ["Нужно ли регистрироваться?", "Нет. Заявка и чат работают по личной ссылке, пароль не нужен"], kk: ["Тіркелу керек пе?", "Жоқ. Өтінім мен чат жеке сілтеме арқылы жұмыс істейді, құпиясөз қажет емес"], en: ["Do I need to register?", "No. The request and the chat work through a private link, no password needed"] },
+  { ru: ["Нужно ли регистрироваться?", "Для заявки нет. После неё можно подключить Email: ответы, статус и новости будут приходить на почту"], kk: ["Тіркелу керек пе?", "Өтінім үшін жоқ. Одан кейін Email қосуға болады: жауаптар, күй және жаңалықтар поштаға келеді"], en: ["Do I need to register?", "Not for a request. After it you can add your email: replies, status and news will arrive there"] },
   { ru: ["Что подготовить заранее?", "Подойдёт короткое описание бизнеса. Логотип, фото и тексты пригодятся, если они уже есть"], kk: ["Алдын ала не дайындау керек?", "Бизнестің қысқаша сипаттамасы жеткілікті. Логотип, фото және мәтіндер бар болса, пайдалы болады"], en: ["What should I prepare?", "A short description of your business is enough. A logo, photos and texts help if you already have them"] },
   { ru: ["Как проходит оплата?", "Сумму согласуем в чате, после этого там появятся реквизиты. Данные банковской карты на сайте мы не запрашиваем"], kk: ["Төлем қалай жүреді?", "Соманы чатта келісеміз, содан кейін сонда деректемелер пайда болады. Сайтта банк картасының деректерін сұрамаймыз"], en: ["How does payment work?", "We agree the amount in the chat, then the payment details appear there. We never ask for bank card data on the site"] },
 ].map((f, i) => ({ kind: "faq", sort: i + 1, i18n: { ru: { title: f.ru[0], body: f.ru[1] }, kk: { title: f.kk[0], body: f.kk[1] }, en: { title: f.en[0], body: f.en[1] } } }));
 
-// Hidden until the team enters real links in the panel
+// Contacts shown on the site. TikTok stays hidden until it gets a link
 export const socials = [
-  { label: "Instagram", icon: "instagram", sort: 1 },
-  { label: "TikTok", icon: "tiktok", sort: 2 },
-  { label: "Telegram", icon: "telegram", sort: 3 },
+  { label: "WhatsApp +7 706 428 56 14", icon: "whatsapp", url: "https://wa.me/77064285614", sort: 1, published: true },
+  { label: "Telegram +7 706 428 56 14", icon: "telegram", url: "https://t.me/+77064285614", sort: 2, published: true },
+  { label: "Instagram @proga.site", icon: "instagram", url: "https://www.instagram.com/proga.site", sort: 3, published: true },
+  { label: "TikTok", icon: "tiktok", url: "", sort: 4, published: false },
 ];
+
+export const pageImages = {"start-academy": 7466, "chelka": 6340, "qamyr": 5677, "nova-residence": 5624};

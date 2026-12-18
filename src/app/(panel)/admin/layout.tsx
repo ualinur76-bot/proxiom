@@ -13,7 +13,7 @@ import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Panel", robots: { index: false, follow: false } };
-export const viewport: Viewport = { themeColor: "#0e1a33", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0e1a33", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false };
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const saved = (await cookies()).get("lang")?.value;

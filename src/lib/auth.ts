@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { hashPassword, verifyPassword } from "@db/password.mjs";
-import { db } from "./db";
+import { db, ensureDb } from "./db";
 import { hmac, HttpError, randomToken, safeEqual, sha256, sixDigits } from "./security";
 
 const prod = process.env.NODE_ENV === "production";
@@ -28,7 +28,7 @@ export async function startChallenge(adminId: string) {
   const sql = db();
   await sql`delete from login_challenges where admin_id = ${adminId} or expires_at < now()`;
   await sql`insert into login_challenges (id, admin_id, code_hash, expires_at)
-            values (${id}, ${adminId}, ${hmac(`code:${id}:${code}`)}, now() + interval '10 minutes')`;
+            values (${id}, ${adminId}, ${await hmac(`code:${id}:${code}`)}, now() + interval '10 minutes')`;
   return { code, remember: async () => void (await cookies()).set(CHALLENGE, token, cookie(600)) };
 }
 
@@ -44,7 +44,7 @@ export async function finishChallenge(code: string): Promise<Admin> {
     where c.id = ${id} and a.id = c.admin_id and c.expires_at > now() and c.attempts < 5
     returning c.admin_id, c.code_hash, a.email`;
   if (!row) throw new HttpError(401, "code_expired");
-  if (!safeEqual(row.code_hash, hmac(`code:${id}:${code}`))) throw new HttpError(401, "code_wrong");
+  if (!safeEqual(row.code_hash, await hmac(`code:${id}:${code}`))) throw new HttpError(401, "code_wrong");
 
   const used = await sql`delete from login_challenges where id = ${id}`;
   if (!used.count) throw new HttpError(401, "code_expired");
@@ -59,6 +59,7 @@ export async function finishChallenge(code: string): Promise<Admin> {
 export const getAdmin = cache(async (): Promise<Admin | null> => {
   const token = (await cookies()).get(SESSION)?.value;
   if (!token) return null;
+  await ensureDb();
   const [row] = await db()<Admin[]>`
     update sessions s set last_seen_at = now() from admins a
     where s.id = ${sha256(token)} and a.id = s.admin_id and s.expires_at > now()

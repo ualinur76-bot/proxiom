@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { LanguageSwitch, MobileMenu, QuickContact } from "@/components/Interactive";
 import { Logo } from "@/components/Logo";
+import { HashLink, PageBehaviour } from "@/components/Nav";
 import { OrderButton, OrderProvider } from "@/components/Order";
 import { siteUrl } from "@/lib/demo";
 import { fill, locales } from "@/lib/locale";
@@ -14,7 +15,8 @@ import { siteView } from "@/lib/site-view";
 // The interval is only a safety net
 export const revalidate = 3600;
 export const generateStaticParams = () => locales.map((locale) => ({ locale }));
-export const viewport: Viewport = { themeColor: "#e4eaf1", width: "device-width", initialScale: 1 };
+// Zoom is locked on phones and tablets by request of the team. Desktop browsers ignore these two values
+export const viewport: Viewport = { themeColor: "#e4eaf1", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false };
 
 type Props = { params: Promise<{ locale: string }>; children: React.ReactNode };
 
@@ -32,28 +34,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function Layout({ params, children }: Props) {
-  const { t, locale, settings, services, socials, phone, email } = await siteView((await params).locale);
+  const { t, locale, settings, services, socials } = await siteView((await params).locale);
   const team = settings.brand.teamName;
   const at = (hash: string) => `/${locale}#${hash}`;
   const links: [string, string][] = [
     [at("work"), t.nav.work], [at("services"), t.nav.services], [at("process"), t.nav.process], [at("reviews"), t.nav.reviews], [at("faq"), t.nav.faq], [at("contacts"), t.nav.contacts],
   ];
-  const quick = [
-    ...(phone ? [{ href: `tel:${phone.replace(/[^\d+]/g, "")}`, icon: "phone", label: phone }] : []),
-    ...socials.filter((s) => ["telegram", "whatsapp"].includes(s.icon)).map((s) => ({ href: s.url, icon: s.icon, label: s.label })),
-    ...(email ? [{ href: `mailto:${email}`, icon: "mail", label: email }] : []),
-  ];
+  const quick = socials.map((s) => ({ href: s.url, icon: s.icon, label: s.label }));
   return (
     <html lang={locale} data-scroll-behavior="smooth">
       <body>
         <a className="skip" href="#main">{t.nav.skip}</a>
-        <OrderProvider t={t.order} errors={t.errors} close={t.nav.close} locale={locale} team={team} services={services.map((s) => ({ slug: s.slug, title: s.title, messageName: s.messageName, price: s.kzt }))}>
+        <PageBehaviour />
+        <OrderProvider t={t.order} account={t.account} errors={t.errors} close={t.nav.close} locale={locale} team={team} services={services.map((s) => ({ slug: s.slug, title: s.title, messageName: s.messageName, price: s.kzt }))}>
           <header className="header">
             <div className="wrap header-in">
               <Link href={`/${locale}`} className="logo-link"><Logo name={team} /></Link>
-              <nav className="nav">{links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}</nav>
+              <nav className="nav">{links.map(([href, label]) => <HashLink key={href} href={href}>{label}</HashLink>)}</nav>
               <LanguageSwitch locale={locale} label={t.nav.language} />
-              <MobileMenu links={links} t={t.nav}><LanguageSwitch locale={locale} label={t.nav.language} /><OrderButton className="btn wide">{t.hero.order}</OrderButton></MobileMenu>
+              <Link className="account-link" href={`/${locale}/account`} prefetch={false}><Icon name="user" size={20} />{t.nav.account}</Link>
+              <MobileMenu links={[...links, [`/${locale}/account`, t.nav.account]]} t={t.nav}><LanguageSwitch locale={locale} label={t.nav.language} /><OrderButton className="btn wide">{t.hero.order}</OrderButton></MobileMenu>
             </div>
           </header>
           <main id="main">{children}</main>
@@ -62,13 +62,11 @@ export default async function Layout({ params, children }: Props) {
               <div className="footer-brand"><Logo name={team} /><p>{t.team.lead}</p></div>
               <div>
                 <h2>{t.contacts.title}</h2>
-                {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}><Icon name="phone" />{phone}</a>}
-                {email && <a href={`mailto:${email}`}><Icon name="mail" />{email}</a>}
                 {socials.map((s) => <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer"><Icon name={s.icon} />{s.label}</a>)}
-                {!phone && !email && !socials.length && <p>{t.contacts.none}</p>}
+                {!socials.length && <p>{t.contacts.none}</p>}
                 <OrderButton className="footer-order">{t.contacts.write}</OrderButton>
               </div>
-              <nav aria-label={t.nav.menu}>{links.slice(0, 5).map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}</nav>
+              <nav aria-label={t.nav.menu}>{links.slice(0, 5).map(([href, label]) => <HashLink key={href} href={href}>{label}</HashLink>)}</nav>
             </div>
             <div className="wrap footer-legal">
               <span>{new Date().getFullYear()} {team}. {t.footer.rights}</span>

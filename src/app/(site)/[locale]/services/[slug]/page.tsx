@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrderButton } from "@/components/Order";
+import { PageShot } from "@/components/PageShot";
 import { Schematic } from "@/components/Schematic";
 import { alternates } from "@/lib/seo";
 import { siteView } from "@/lib/site-view";
@@ -47,7 +47,7 @@ export default async function ServicePage(p: Props) {
       {example && (
         <section className="example">
           <h2>{t.services.example}</h2>
-          <Link href={example.href} className="work-shot"><Image src={example.image} width={example.w} height={example.h} alt={`${example.type}: ${example.title}`} sizes="(min-width: 900px) 70vw, 94vw" /></Link>
+          <PageShot href={example.href} src={example.image} w={example.w} h={example.h} alt={`${example.type}: ${example.title}`} sizes="(min-width: 900px) 70vw, 94vw" />
           <h3>{example.title}</h3><p>{example.description}</p>
         </section>
       )}

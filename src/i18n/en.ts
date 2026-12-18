@@ -5,7 +5,7 @@ export const en: Dict = {
     title: "Websites for business",
     description: "Landing pages, business card sites, catalogues and promo sites from {price}. Prices in tenge and roubles, our work and requests without registration",
   },
-  nav: { work: "Work", services: "Services and prices", process: "How we work", reviews: "Reviews", faq: "Questions", contacts: "Contacts", menu: "Menu", close: "Close", skip: "Skip to content", language: "Language" },
+  nav: { account: "Account", work: "Work", services: "Services and prices", process: "How we work", reviews: "Reviews", faq: "Questions", contacts: "Contacts", menu: "Menu", close: "Close", skip: "Skip to content", language: "Language" },
   hero: { order: "Order a website", work: "Our work", badge: "no registration", facets: "Four types of sites shown on our own projects" },
   work: {
     title: "Four projects you can open and test yourself",
@@ -72,10 +72,22 @@ export const en: Dict = {
   footer: { privacy: "Privacy policy", consent: "Data processing consent", rights: "All rights reserved" },
   status: { new: "New", in_progress: "In progress", waiting: "Waiting for reply", agreement: "Agreement", done: "Completed", cancelled: "Cancelled" },
   errors: {
+    code_wrong: "The code does not match. Check the digits", code_expired: "The code expired or attempts ran out. Request a new one", 
     validation: "Check the highlighted fields", rate_limited: "Too many attempts. Wait a little and try again", server: "It was not sent. Try again in a minute", network: "No connection. Check your internet",
     name: "Enter a name, at least 2 letters", phone: "Enter the number with its code, for example +7 700 000 00 00", email: "Check the email address", description: "Describe the project, at least 10 characters", consent: "We need your consent to reply", rating: "Choose a rating", body: "Write at least 10 characters", serviceSlug: "Choose a type of site",
   },
+  account: {
+    offerTitle: "Get replies by email", offerLead: "Add your email: messages from the team, request status and news will arrive in Gmail", email: "Email",
+    news: "Send me news and offers", register: "Connect email", codeSent: "We sent a 6-digit code to {email}", code: "Code from the email", confirm: "Confirm",
+    change: "Change email", done: "Done! Letters will go to {email}", connected: "Replies on this request arrive by email",
+    title: "Your account", loginLead: "Enter the email you connected to your request. We will send a sign-in code", login: "Get the code",
+    loginSent: "If this email is registered, the code is in your inbox", orders: "Your requests", noOrders: "No requests yet",
+    newsToggle: "Email me news and offers", logout: "Sign out", unsubscribed: "You unsubscribed from news", open: "Open the chat", signedAs: "Signed in as {email}",
+  },
   mail: {
+    email: "Email", accountCode: "Confirmation code", accountCodeLead: "Enter this code on the site. It is valid for 10 minutes. If you did not ask for it, just delete this email",
+    welcome: "Registration complete", welcomeLead: "Replies from the team, the status of your requests and news will now come to this address",
+    linked: "Request {number} is connected to your email", accountTeam: "A client connected email: {email}", openAccount: "Your account", unsubscribe: "Unsubscribe from news",
     orderTeam: "New request {number}", orderClient: "We received your request {number}", orderClientLead: "We will reply in the private chat. The status is shown there too",
     messageTeam: "New message on request {number}", messageClient: "The team replied on request {number}", statusClient: "Request {number} status: {status}", reviewTeam: "New review to moderate",
     code: "Panel sign-in code: {code}", codeTitle: "Sign-in code", codeLead: "The code is valid for 10 minutes. If this was not you, change your password",

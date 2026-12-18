@@ -2,13 +2,25 @@ import "server-only";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 
-function secret() {
-  const s = process.env.AUTH_SECRET || "";
-  if (s.length < 32) throw new Error("AUTH_SECRET must be at least 32 characters");
-  return s;
+let generated: string | undefined;
+
+/**
+ * AUTH_SECRET from Vercel when it is set (32+ characters). Otherwise a random secret
+ * is created once and kept in the database, so the site works without that variable.
+ */
+async function secret() {
+  const env = process.env.AUTH_SECRET || "";
+  if (env.length >= 32) return env;
+  if (!generated) {
+    const sql = db();
+    await sql`insert into meta (key, value) values ('auth_secret', ${randomBytes(48).toString("base64url")}) on conflict do nothing`;
+    const [row] = await sql<{ value: string }[]>`select value from meta where key = 'auth_secret'`;
+    generated = row.value;
+  }
+  return generated;
 }
 
-export const hmac = (value: string) => createHmac("sha256", secret()).update(value).digest("base64url");
+export const hmac = async (value: string) => createHmac("sha256", await secret()).update(value).digest("base64url");
 export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 export const randomToken = () => randomBytes(32).toString("base64url");
 export const sixDigits = () => randomInt(0, 1_000_000).toString().padStart(6, "0");
@@ -22,13 +34,13 @@ export function safeEqual(a: string, b: string) {
  * Client chat key: "<order id>.<signature>". Nothing secret is stored in the database,
  * and raising orders.chat_rev makes every previously issued link invalid.
  */
-export const chatToken = (orderId: string, rev: number) => `${orderId}.${hmac(`chat:${orderId}:${rev}`)}`;
+export const chatToken = async (orderId: string, rev: number) => `${orderId}.${await hmac(`chat:${orderId}:${rev}`)}`;
 
 export async function orderIdFromToken(token: string): Promise<string | null> {
   const m = /^([0-9a-f-]{36})\.([\w-]{43})$/.exec(token);
   if (!m) return null;
   const [row] = await db()<{ chat_rev: number }[]>`select chat_rev from orders where id = ${m[1]}`;
-  return row && safeEqual(token, chatToken(m[1], row.chat_rev)) ? m[1] : null;
+  return row && safeEqual(token, await chatToken(m[1], row.chat_rev)) ? m[1] : null;
 }
 
 export class HttpError extends Error {
