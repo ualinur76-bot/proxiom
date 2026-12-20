@@ -56,9 +56,9 @@ export default async function Home({ params }: Props) {
           <div className="wrap">
             <div className="head"><h2>{t.work.title}</h2><p>{t.work.lead}</p></div>
             <div className="work-grid">
-              {projects.map((p) => (
+              {projects.map((p, i) => (
                 <article key={p.slug} className="work-item reveal">
-                  <PageShot href={p.href} label={`${p.title}. ${t.work.details}`} src={p.image} w={p.w} h={p.h} alt={`${p.type}: ${p.title}`} sizes="(min-width: 900px) 55vw, 94vw" />
+                  <PageShot href={p.href} label={`${p.title}. ${t.work.details}`} src={p.image} w={p.w} h={p.h} alt={`${p.type}: ${p.title}`} sizes="(min-width: 900px) 55vw, 94vw" preload={i < 1} />
                   <div className="work-info">
                     <h3><Link href={p.href}>{p.title}</Link></h3>
                     <p className="work-type">{p.type}</p>

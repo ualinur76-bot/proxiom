@@ -73,6 +73,11 @@ export function ConnectEmail({ token, ...p }: Props & { token: string }) {
   );
 }
 
+export function AccountRegister(p: Props) {
+  const router = useRouter();
+  return <EmailCode {...p} news lead={p.t.registerLead} button={p.t.signUp} onDone={() => router.refresh()} start={(email, news) => api("/api/account/register", { email, news, locale: p.locale })} />;
+}
+
 export function AccountLogin(p: Props) {
   const router = useRouter();
   return <EmailCode {...p} lead={p.t.loginLead} button={p.t.login} onDone={() => router.refresh()} start={(email) => api("/api/account/login", { email, locale: p.locale })} />;

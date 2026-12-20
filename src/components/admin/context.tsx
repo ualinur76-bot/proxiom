@@ -39,7 +39,7 @@ export function AdminProvider({ children, ...base }: Base & { children: ReactNod
       const lang = /i18n\.(\w\w)/.exec(f)?.[1];
       return lang ? `${label} (${lang})` : label;
     });
-    return fill(t[`x_${code}` as AdminKey] ?? t.x_server, { fields: [...new Set(names)].join(", ") });
+    return fill(t[`x_${code}` as AdminKey] ?? t[code as AdminKey] ?? t.x_server, { fields: [...new Set(names)].join(", ") });
   }, [t]);
   const fail = useCallback((e: unknown) => toast(errorText(e), true), [toast, errorText]);
   const ask = useCallback((a: Ask) => { setQuestion(a); dialog.current?.showModal(); }, []);

@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { Dict } from "@/i18n";
 import { fill, locales } from "./locale";
 
-export const contactMethods = ["phone", "whatsapp", "telegram"] as const;
-export type ContactMethod = (typeof contactMethods)[number] | "email"; // "email" only in older requests
+export const contactMethods = ["whatsapp", "telegram"] as const;
+export type ContactMethod = (typeof contactMethods)[number] | "phone" | "email"; // the last two only in older requests
 export const statuses = ["new", "in_progress", "waiting", "agreement", "done", "cancelled"] as const;
 export type Status = (typeof statuses)[number];
 

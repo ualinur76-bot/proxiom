@@ -16,6 +16,7 @@ const prod = process.env.NODE_ENV === "production";
 const SESSION = prod ? "__Host-px_account" : "px_account";
 const CHALLENGE = prod ? "__Host-px_acode" : "px_acode";
 const DAYS = 30;
+export const FLAG = "px_in";
 // Lax, so a link from a letter opens the account already signed in
 const cookie = (maxAge: number) => ({ httpOnly: true, secure: prod, sameSite: "lax" as const, path: "/", maxAge });
 
@@ -65,6 +66,7 @@ export async function verifyCode(code: string): Promise<Account> {
     account = row;
     created = row.created;
     if (c.order_id) await linkOrder(account, c.order_id, created);
+    else if (created) await welcome(account);
   }
 
   const session = randomToken();
@@ -72,7 +74,22 @@ export async function verifyCode(code: string): Promise<Account> {
   await sql`insert into account_sessions (id, account_id, expires_at) values (${sha256(session)}, ${account.id}, now() + make_interval(days => ${DAYS}))`;
   jar.delete({ name: CHALLENGE, path: "/", secure: prod });
   jar.set(SESSION, session, cookie(DAYS * 86400));
+  // not a secret, only tells the static header to show "Account" instead of "Sign up / Sign in"
+  jar.set(FLAG, "1", { ...cookie(DAYS * 86400), httpOnly: false });
   return account;
+}
+
+/** Registration from the header, without a request yet. */
+async function welcome(account: Account) {
+  await notify("new_account", { email: account.email, number: "-" });
+  await logEvent("client", "account_created", { email: account.email });
+  after(async () => {
+    const t = rawDict[account.locale].mail;
+    await sendMail({ kind: "account_welcome", to: account.email, subject: t.welcome, ...(await renderMail({ title: t.welcome, intro: t.welcomeLead, button: { label: t.openAccount, url: `${siteUrl()}/${account.locale}/account` } })) });
+    const { mail } = await getSettings();
+    const team = rawDict[mail.locale].mail, heading = fill(team.accountTeam, { email: account.email });
+    await sendMail({ kind: "account_team", to: mail.notifyTo, subject: heading, ...(await renderMail({ title: heading, button: { label: team.openPanel, url: adminUrl("clients") } })) });
+  });
 }
 
 /** All requests from the same phone now send letters to this Email. */
@@ -117,6 +134,7 @@ export async function signOut() {
   const token = jar.get(SESSION)?.value;
   if (token) await db()`delete from account_sessions where id = ${sha256(token)}`;
   jar.delete({ name: SESSION, path: "/", secure: prod });
+  jar.delete({ name: FLAG, path: "/", secure: prod });
 }
 
 export const unsubscribeToken = async (accountId: string) => `${accountId}.${await hmac(`unsub:${accountId}`)}`;

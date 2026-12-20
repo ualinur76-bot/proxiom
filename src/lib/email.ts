@@ -2,30 +2,35 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { getSettings } from "./content";
 import { db } from "./db";
+import { gmailCreds } from "./gmail";
 import { siteUrl } from "./demo";
 import { logEvent, notify } from "./log";
+import { HttpError } from "./security";
 
 export type Mail = { kind: string; to: string; subject: string; html: string; text: string; orderId?: string | null; secret?: boolean };
 
 const env = process.env;
-export const emailProvider = () =>
-  env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN && env.GMAIL_SENDER ? "gmail" : env.RESEND_API_KEY && env.RESEND_FROM ? "resend" : null;
+export async function emailProvider() {
+  if (await gmailCreds().catch(() => null)) return "gmail" as const;
+  return env.RESEND_API_KEY && env.RESEND_FROM ? ("resend" as const) : null;
+}
 
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ").trim(); // no header injection
 const word = (s: string) => `=?UTF-8?B?${Buffer.from(clean(s)).toString("base64")}?=`;
 const b64 = (s: string) => (Buffer.from(s).toString("base64").match(/.{1,76}/g) ?? []).join("\r\n");
 
 async function viaGmail(mail: Mail, fromName: string) {
+  const g = (await gmailCreds())!;
   const auth = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", signal: AbortSignal.timeout(10_000),
-    body: new URLSearchParams({ client_id: env.GMAIL_CLIENT_ID!, client_secret: env.GMAIL_CLIENT_SECRET!, refresh_token: env.GMAIL_REFRESH_TOKEN!, grant_type: "refresh_token" }),
+    body: new URLSearchParams({ client_id: g.id, client_secret: g.secret, refresh_token: g.refresh, grant_type: "refresh_token" }),
   });
   const token = (await auth.json()) as { access_token?: string; error?: string };
   if (!token.access_token) throw new Error(`Gmail OAuth: ${token.error ?? auth.status}`);
 
   const edge = `px${randomBytes(12).toString("hex")}`;
   const raw = [
-    `From: ${word(fromName)} <${clean(env.GMAIL_SENDER!)}>`, `To: ${clean(mail.to)}`, `Subject: ${word(mail.subject)}`,
+    `From: ${word(fromName)} <${clean(g.sender)}>`, `To: ${clean(mail.to)}`, `Subject: ${word(mail.subject)}`,
     "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${edge}"`, "",
     `--${edge}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(mail.text),
     `--${edge}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(mail.html),
@@ -52,9 +57,9 @@ async function viaResend(mail: Mail, fromName: string) {
 export async function sendMail(mail: Mail): Promise<boolean> {
   let error: string | null = null;
   try {
-    const provider = emailProvider();
+    const provider = await emailProvider();
     if (!mail.to) throw new Error("Recipient is not set in Settings");
-    if (!provider) throw new Error("Email is not connected: add Gmail or Resend variables in Vercel");
+    if (!provider) throw new Error("Email is not connected: press Connect Gmail in Settings");
     const { brand } = await getSettings();
     await (provider === "gmail" ? viaGmail : viaResend)(mail, brand.teamName);
   } catch (e) {
@@ -97,3 +102,9 @@ ${o.button ? `<a href="${esc(o.button.url)}" style="display:inline-block;backgro
 }
 
 export const adminUrl = (path: string) => `${siteUrl()}/admin/${path}`;
+
+export async function sendLoginCode(to: string, code: string) {
+  const t = (await import("@/i18n")).rawDict[(await getSettings()).mail.locale].mail;
+  const sent = await sendMail({ kind: "login_code", to, subject: t.codeTitle, secret: true, ...(await renderMail({ title: t.codeTitle, intro: t.codeLead, code })) });
+  if (!sent) throw new HttpError(503, "email_unavailable");
+}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { LanguageSwitch, MobileMenu, QuickContact } from "@/components/Interactive";
 import { Logo } from "@/components/Logo";
-import { HashLink, PageBehaviour } from "@/components/Nav";
+import { AccountNav, HashLink, HomeLink, PageBehaviour } from "@/components/Nav";
 import { OrderButton, OrderProvider } from "@/components/Order";
 import { siteUrl } from "@/lib/demo";
 import { fill, locales } from "@/lib/locale";
@@ -49,11 +49,11 @@ export default async function Layout({ params, children }: Props) {
         <OrderProvider t={t.order} account={t.account} errors={t.errors} close={t.nav.close} locale={locale} team={team} services={services.map((s) => ({ slug: s.slug, title: s.title, messageName: s.messageName, price: s.kzt }))}>
           <header className="header">
             <div className="wrap header-in">
-              <Link href={`/${locale}`} className="logo-link"><Logo name={team} /></Link>
+              <HomeLink href={`/${locale}`} className="logo-link"><Logo name={team} /></HomeLink>
               <nav className="nav">{links.map(([href, label]) => <HashLink key={href} href={href}>{label}</HashLink>)}</nav>
               <LanguageSwitch locale={locale} label={t.nav.language} />
-              <Link className="account-link" href={`/${locale}/account`} prefetch={false}><Icon name="user" size={20} />{t.nav.account}</Link>
-              <MobileMenu links={[...links, [`/${locale}/account`, t.nav.account]]} t={t.nav}><LanguageSwitch locale={locale} label={t.nav.language} /><OrderButton className="btn wide">{t.hero.order}</OrderButton></MobileMenu>
+              <AccountNav locale={locale} labels={t.nav} />
+              <MobileMenu links={links} t={t.nav} locale={locale}><LanguageSwitch locale={locale} label={t.nav.language} /><OrderButton className="btn wide">{t.hero.order}</OrderButton></MobileMenu>
             </div>
           </header>
           <main id="main">{children}</main>
@@ -72,6 +72,7 @@ export default async function Layout({ params, children }: Props) {
               <span>{new Date().getFullYear()} {team}. {t.footer.rights}</span>
               <Link href={`/${locale}/legal/privacy`}>{t.footer.privacy}</Link>
               <Link href={`/${locale}/legal/consent`}>{t.footer.consent}</Link>
+              <Link href={`/${locale}/legal/terms`}>{t.legal.terms[0]}</Link>
             </div>
           </footer>
           <QuickContact links={quick} label={t.contacts.fab} write={t.contacts.write} close={t.nav.close} />

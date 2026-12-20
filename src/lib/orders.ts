@@ -20,7 +20,7 @@ export type Message = { id: number; sender: "client" | "admin"; body: string; cr
 export const chatPath = async (o: Pick<Order, "id" | "chat_rev" | "locale">) => `/${o.locale}/order/${await chatToken(o.id, o.chat_rev)}`;
 const when = (d: Date, l: Locale) => new Intl.DateTimeFormat(intl[l], { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Almaty" }).format(d);
 
-export async function createOrder(input: OrderInput) {
+export async function createOrder(input: OrderInput, accountId: string | null = null) {
   const sql = db();
   const [service] = await sql<Service[]>`select * from services where slug = ${input.serviceSlug} and published`;
   if (!service) throw new HttpError(400, "validation", ["serviceSlug"]);
@@ -31,8 +31,8 @@ export async function createOrder(input: OrderInput) {
   const order = await sql.begin(async (tx) => {
     // Same phone means the same client. A client who registered an Email gets letters for new requests too
     const [client] = await tx<{ id: string; email: string | null }[]>`
-      with c as (insert into clients (name, phone) values (${input.name}, ${input.phone})
-                 on conflict (phone) do update set name = clients.name returning id, account_id)
+      with c as (insert into clients (name, phone, account_id) values (${input.name}, ${input.phone}, ${accountId})
+                 on conflict (phone) do update set account_id = coalesce(clients.account_id, excluded.account_id) returning id, account_id)
       select c.id, a.email from c left join accounts a on a.id = c.account_id`;
     const email = client.email ?? "";
     const [o] = await tx<Order[]>`

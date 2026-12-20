@@ -30,20 +30,27 @@ Next.js (App Router), TypeScript, PostgreSQL, Vercel Blob, Gmail API. Работ
 | `ADMIN_PASSWORD` | для первой сборки | От 12 символов. Хранится в базе только в виде хеша |
 | `BLOB_READ_WRITE_TOKEN` | да | Добавляет Vercel при подключении Blob |
 | `NEXT_PUBLIC_SITE_URL` | да | Адрес сайта для ссылок в письмах и SEO, например `https://proxiom.kz` |
-| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` | вариант 1 | Отправка через Gmail API |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | вариант 1 | Gmail API. Сам ящик подключается кнопкой в панели |
 | `RESEND_API_KEY`, `RESEND_FROM` | вариант 2 | Отправка через Resend, нужен подтверждённый домен |
 
 Заполните один почтовый вариант. Если заданы оба, используется Gmail.
 
-### Как получить ключи Gmail
+### Подключение Gmail
 
-1. console.cloud.google.com: создайте проект и включите **Gmail API**.
-2. Google Auth Platform: заполните данные приложения, тип External, добавьте право `gmail.send`. Переведите приложение в **In production**: в режиме Testing ключ перестаёт действовать через 7 дней.
-3. Clients, Create client, тип **Web application**, Authorized redirect URI: `http://localhost:4780`.
-4. Впишите `GMAIL_CLIENT_ID` и `GMAIL_CLIENT_SECRET` в `.env.local`, выполните `npm run gmail:token`, откройте ссылку и войдите в ящик отправителя.
-5. Скопируйте `GMAIL_REFRESH_TOKEN` в Vercel. `GMAIL_SENDER` это адрес того же ящика.
+1. В Google Cloud включите **Gmail API**.
+2. Google Auth Platform, **Branding**: название PROXIOM, почта поддержки, ссылки:
+   - Application home page: `https://proxiom.vercel.app/`
+   - Privacy policy: `https://proxiom.vercel.app/ru/legal/privacy`
+   - Terms of service: `https://proxiom.vercel.app/ru/legal/terms`
+3. **Data Access**, Add or remove scopes: `openid`, `.../auth/userinfo.email`, `.../auth/gmail.send`.
+4. **Clients**, Create client, тип **Web application**:
+   - Authorized JavaScript origins: `https://proxiom.vercel.app`
+   - Authorized redirect URIs: `https://proxiom.vercel.app/api/gmail/callback`
+5. **Audience**: нажмите Publish app. В режиме Testing Google отключает доступ через 7 дней.
+6. В Vercel добавьте `GMAIL_CLIENT_ID` и `GMAIL_CLIENT_SECRET`, сделайте Redeploy.
+7. Откройте `/admin`, введите Email и пароль и нажмите «Подключить Gmail». Войдите в Gmail администратора и разрешите отправку писем. Код входа придёт туда же. Позже другой ящик подключается в «Настройки», «Gmail».
 
-Проверка: панель, Настройки, «Отправить проверочное письмо».
+Google покажет «Приложение не проверено»: нажмите «Дополнительно» и «Перейти». Для вашего собственного ящика проверка Google не нужна.
 
 ### Production, Preview и Development
 

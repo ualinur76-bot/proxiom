@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { rawDict } from "@/i18n";
 import { checkPassword, finishChallenge, logout, startChallenge } from "@/lib/auth";
-import { getSettings } from "@/lib/content";
-import { emailProvider, renderMail, sendMail } from "@/lib/email";
+import { emailProvider, sendLoginCode } from "@/lib/email";
+import { gmailClient } from "@/lib/gmail";
 import { body, publicRoute } from "@/lib/http";
 import { logEvent } from "@/lib/log";
 import { clientIp, HttpError, rateLimit } from "@/lib/security";
@@ -25,16 +24,15 @@ export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
       throw new HttpError(401, "login_wrong");
     }
     const dev = process.env.NODE_ENV !== "production";
+    const provider = await emailProvider();
     const { code, remember } = await startChallenge(admin.id);
-    if (dev && !emailProvider()) {
-      console.log(`[dev] sign-in code: ${code}`); // only in `next dev`, never on Vercel
-    } else {
-      const t = rawDict[(await getSettings()).mail.locale].mail;
-      const sent = await sendMail({ kind: "login_code", to: admin.email, subject: t.codeTitle, secret: true, ...(await renderMail({ title: t.codeTitle, intro: t.codeLead, code })) });
-      if (!sent) throw new HttpError(503, "email_unavailable");
-    }
     await remember();
-    return;
+    if (provider) return void (await sendLoginCode(admin.email, code));
+    if (dev) return void console.log(`[dev] sign-in code: ${code}`); // only in `next dev`, never on Vercel
+    // First start: the code has nowhere to go yet. The password is confirmed, so the admin may connect
+    // their own Gmail (the callback accepts only the administrator's address) and get the code there
+    if (gmailClient()) return { needGmail: true };
+    throw new HttpError(503, "email_unavailable");
   }
 
   if (step === "verify") {

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 /** Puts the section's top edge exactly under the header, every click, not only the first one. */
 export function scrollToSection(id: string) {
@@ -67,4 +67,39 @@ export function PageBehaviour() {
     return () => { document.removeEventListener("gesturestart", stop); document.removeEventListener("touchmove", pinch); };
   }, []);
   return null;
+}
+
+/** The logo always takes you to the top of the main page, also on the second click. */
+export function HomeLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+  const path = usePathname();
+  return (
+    <Link href={href} className={className} onClick={(e) => {
+      if (path !== href || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      history.replaceState(null, "", href);
+      window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }}>{children}</Link>
+  );
+}
+
+/** Sign up and sign in for guests, "Account" once signed in. The page is static, so the cookie is read here. */
+export function AccountNav({ locale, labels, variant = "header", onNavigate }: { locale: string; labels: { register: string; login: string; account: string }; variant?: "header" | "menu"; onNavigate?: () => void }) {
+  const path = usePathname();
+  const [signed, setSigned] = useState<boolean | null>(null);
+  useEffect(() => { setSigned(/(?:^|; )px_in=1/.test(document.cookie)); }, [path]);
+  const base = `/${locale}/account`;
+  const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6" /></svg>;
+  if (variant === "menu") return signed
+    ? <Link href={base} prefetch={false} onClick={onNavigate}>{labels.account}</Link>
+    : <><Link href={`${base}?mode=register`} prefetch={false} onClick={onNavigate}>{labels.register}</Link><Link href={base} prefetch={false} onClick={onNavigate}>{labels.login}</Link></>;
+  return (
+    <div className="account-nav" data-ready={signed !== null || undefined}>
+      {signed
+        ? <Link className="account-link" href={base} prefetch={false}>{icon}<span>{labels.account}</span></Link>
+        : <>
+            <Link className="account-link guest-only" href={`${base}?mode=register`} prefetch={false}>{labels.register}</Link>
+            <Link className="account-link login" href={base} prefetch={false}>{icon}<span>{labels.login}</span></Link>
+          </>}
+    </div>
+  );
 }

@@ -4,11 +4,11 @@ import { alternates } from "@/lib/seo";
 import { siteView } from "@/lib/site-view";
 
 type Props = { params: Promise<{ locale: string; doc: string }> };
-export const generateStaticParams = () => [{ doc: "privacy" }, { doc: "consent" }];
+export const generateStaticParams = () => [{ doc: "privacy" }, { doc: "consent" }, { doc: "terms" }];
 
 async function load({ params }: Props) {
   const { locale, doc } = await params;
-  if (doc !== "privacy" && doc !== "consent") notFound();
+  if (doc !== "privacy" && doc !== "consent" && doc !== "terms") notFound();
   const { t } = await siteView(locale);
   return { locale, doc, t, title: t.legal[doc][0], parts: t.legal[doc][1] };
 }

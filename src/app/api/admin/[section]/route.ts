@@ -11,6 +11,7 @@ import { statuses } from "@/lib/order-form";
 import { settingsSchemas, type SettingsKey } from "@/lib/resources";
 import { HttpError } from "@/lib/security";
 import { uploadImage } from "@/lib/upload";
+import { gmailStatus } from "@/lib/gmail";
 import { database } from "@/lib/database";
 import { letter, newsletterInfo, sendNewsletter } from "@/lib/newsletter";
 
@@ -33,7 +34,7 @@ async function overview() {
     sql`select coalesce(s.i18n, jsonb_build_object('ru', jsonb_build_object('title', max(o.service_title)))) as i18n, count(*) as n
         from orders o left join services s on s.slug = o.service_slug group by o.service_slug, s.i18n order by n desc`,
   ]);
-  return { totals, days: [...days], types: [...types], mailReady: Boolean(emailProvider()), blobReady: Boolean(process.env.BLOB_READ_WRITE_TOKEN) };
+  return { totals, days: [...days], types: [...types], mailReady: Boolean(await emailProvider()), blobReady: Boolean(process.env.BLOB_READ_WRITE_TOKEN) };
 }
 
 async function badges() {
@@ -94,7 +95,7 @@ export const GET = adminRoute<P>(async (req, { section }) => {
     case "chats": return chats(q);
     case "reviews": return sql`select * from reviews order by (status = 'pending') desc, created_at desc limit 300`.then((r) => [...r]);
     case "notifications": return sql`select * from notifications order by id desc limit 100`.then((r) => [...r]);
-    case "settings": return getSettings();
+    case "settings": return { ...(await getSettings()), gmail: await gmailStatus() };
     case "events": return sql`select * from events order by id desc limit 200`.then((r) => [...r]);
     case "newsletter": return newsletterInfo();
     case "db": return database(q);

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { api } from "@/lib/client";
+import { api, ApiError } from "@/lib/client";
 import type { Settings as All } from "@/lib/content";
 import { fill, kzt, localeNames, locales, rub, type Locale } from "@/lib/locale";
 import type { SettingsKey } from "@/lib/resources";
@@ -40,6 +40,27 @@ export function PaymentNote() {
   return <Group k="payment" title={t.payNote}>{(v, set) => <PerLanguage label="" area value={v.note} set={(note) => set({ note })} />}</Group>;
 }
 
+function GmailBox() {
+  const { t, toast, fail } = useAdmin();
+  const { data } = useLoad<All & { gmail: { client: boolean; sender: string; fromEnv: boolean } }>("/api/admin/settings");
+  useEffect(() => {
+    const g = new URLSearchParams(location.search).get("gmail");
+    if (!g) return;
+    history.replaceState(null, "", "/admin/settings");
+    if (g === "connected") toast(t.gmail_connected); else fail(new ApiError(400, `gmail_${g}`));
+  }, [t, toast, fail]);
+  if (!data) return null;
+  const g = data.gmail;
+  return (
+    <section className="box settings">
+      <h2>{t.gmailTitle}</h2>
+      <p className={g.sender ? "" : "muted"}>{g.sender ? fill(t.gmailOn, { email: g.sender }) : g.client ? t.gmailOff : t.gmailNoClient}</p>
+      {g.fromEnv && <p className="muted">{t.gmailEnv}</p>}
+      {g.client && !g.fromEnv && <div className="row"><a className="b main" href="/api/gmail/start">{g.sender ? t.gmailReconnect : t.gmailConnect}</a></div>}
+    </section>
+  );
+}
+
 export function Settings() {
   const { t, toast, fail } = useAdmin();
   const [p, setP] = useState({ current: "", next: "" });
@@ -54,6 +75,7 @@ export function Settings() {
         <><label className="f"><span>{t.rate}</span><input inputMode="decimal" required value={rate ?? String(v.rubPerKzt)} onChange={(e) => { setRate(e.target.value); set({ rubPerKzt: Number(e.target.value.replace(",", ".")) || 0 }); }} /></label>
           <p className="muted">{fill(t.rateHint, { kzt: kzt(15000), rub: rub(15000, v.rubPerKzt) })}</p></>
       )}</Group>
+      <GmailBox />
       <Group k="mail" title={t.mail} hint={t.notifyHint} extra={<button type="button" className="b" onClick={async () => { try { await api("/api/admin/test-email", {}); toast(t.testSent); } catch (e) { fail(e); } }}>{t.testMail}</button>}>{(v, set) => (
         <><label className="f"><span>{t.notifyTo}</span><input type="email" required value={v.notifyTo} onChange={(e) => set({ notifyTo: e.target.value })} /></label>
           <label className="f"><span>{t.mailLocale}</span><select value={v.locale} onChange={(e) => set({ locale: e.target.value as Locale })}>{locales.map((l) => <option key={l} value={l}>{localeNames[l]}</option>)}</select></label>

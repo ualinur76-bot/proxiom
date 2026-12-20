@@ -32,6 +32,15 @@ export async function startChallenge(adminId: string) {
   return { code, remember: async () => void (await cookies()).set(CHALLENGE, token, cookie(600)) };
 }
 
+/** The administrator who passed the password step and waits for a code (used to connect Gmail the first time). */
+export async function pendingAdmin(): Promise<Admin | null> {
+  const token = (await cookies()).get(CHALLENGE)?.value;
+  if (!token) return null;
+  const [row] = await db()<Admin[]>`select a.id, a.email from login_challenges c join admins a on a.id = c.admin_id
+                                     where c.id = ${sha256(token)} and c.expires_at > now() and c.attempts < 5`;
+  return row ?? null;
+}
+
 export async function finishChallenge(code: string): Promise<Admin> {
   const jar = await cookies();
   const token = jar.get(CHALLENGE)?.value;

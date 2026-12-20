@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AccountControls, AccountLogin } from "@/components/AccountForms";
+import { AccountControls, AccountLogin, AccountRegister } from "@/components/AccountForms";
 import { accountOrders, getAccount } from "@/lib/account";
 import { fill, intl } from "@/lib/locale";
 import { siteView } from "@/lib/site-view";
@@ -8,21 +8,25 @@ import { siteView } from "@/lib/site-view";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ unsubscribed?: string }> };
+type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ unsubscribed?: string; mode?: string }> };
 
 export default async function AccountPage({ params, searchParams }: Props) {
   const v = await siteView((await params).locale);
   const { t, locale } = v;
+  const sp = await searchParams;
   const account = await getAccount();
   const orders = account ? await accountOrders(account) : [];
   const date = new Intl.DateTimeFormat(intl[locale], { dateStyle: "long", timeZone: "Asia/Almaty" });
   const type = (slug: string, fallback: string) => v.services.find((s) => s.slug === slug)?.title ?? fallback;
   return (
     <div className="wrap inner account-page">
-      <h1>{t.account.title}</h1>
-      {(await searchParams).unsubscribed && <p className="note-box" role="status">{t.account.unsubscribed}</p>}
+      <h1>{!account && sp.mode === "register" ? t.nav.register : !account ? t.nav.login : t.account.title}</h1>
+      {sp.unsubscribed && <p className="note-box" role="status">{t.account.unsubscribed}</p>}
       {!account ? (
-        <div className="account-login"><AccountLogin t={t.account} errors={t.errors} locale={locale} /></div>
+        <div className="account-login">
+          {sp.mode === "register" ? <AccountRegister t={t.account} errors={t.errors} locale={locale} /> : <AccountLogin t={t.account} errors={t.errors} locale={locale} />}
+          <Link className="switch-link" href={sp.mode === "register" ? `/${locale}/account` : `/${locale}/account?mode=register`}>{sp.mode === "register" ? t.account.toLogin : t.account.toRegister}</Link>
+        </div>
       ) : (
         <>
           <p className="muted">{fill(t.account.signedAs, { email: account.email })}</p>

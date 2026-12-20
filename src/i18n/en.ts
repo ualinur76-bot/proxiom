@@ -5,7 +5,7 @@ export const en: Dict = {
     title: "Websites for business",
     description: "Landing pages, business card sites, catalogues and promo sites from {price}. Prices in tenge and roubles, our work and requests without registration",
   },
-  nav: { account: "Account", work: "Work", services: "Services and prices", process: "How we work", reviews: "Reviews", faq: "Questions", contacts: "Contacts", menu: "Menu", close: "Close", skip: "Skip to content", language: "Language" },
+  nav: { register: "Sign up", login: "Sign in", account: "Account", work: "Work", services: "Services and prices", process: "How we work", reviews: "Reviews", faq: "Questions", contacts: "Contacts", menu: "Menu", close: "Close", skip: "Skip to content", language: "Language" },
   hero: { order: "Order a website", work: "Our work", badge: "no registration", facets: "Four types of sites shown on our own projects" },
   work: {
     title: "Four projects you can open and test yourself",
@@ -77,6 +77,7 @@ export const en: Dict = {
     name: "Enter a name, at least 2 letters", phone: "Enter the number with its code, for example +7 700 000 00 00", email: "Check the email address", description: "Describe the project, at least 10 characters", consent: "We need your consent to reply", rating: "Choose a rating", body: "Write at least 10 characters", serviceSlug: "Choose a type of site",
   },
   account: {
+    registerLead: "Enter your email. We will send a code, then replies from the team, request status and news will come there", toLogin: "Already have an account? Sign in", signUp: "Sign up", toRegister: "No account yet? Sign up",
     offerTitle: "Get replies by email", offerLead: "Add your email: messages from the team, request status and news will arrive in Gmail", email: "Email",
     news: "Send me news and offers", register: "Connect email", codeSent: "We sent a 6-digit code to {email}", code: "Code from the email", confirm: "Confirm",
     change: "Change email", done: "Done! Letters will go to {email}", connected: "Replies on this request arrive by email",
@@ -102,6 +103,13 @@ export const en: Dict = {
       ["Where it is stored", "In a cloud database that only the team can access. We never ask for or store bank card data"],
       ["Cookies and browser storage", "The site remembers the language you chose. There are no advertising cookies or trackers"],
       ["How to delete your data", "Ask for it in the request chat. We will delete the request, the messages and your contacts"],
+    ]],
+    terms: ["Terms of use", [
+      ["About the site", "The site presents the team's website development services, accepts requests and lets you talk to the team in the request chat"],
+      ["Prices", "Prices on the site are starting prices and not a public offer. The team agrees the final price and timeline with the client before work starts"],
+      ["Account and email", "An account is created with an email confirmed by a code. Letters come only about your requests, and news if you agreed to it. Every letter has an unsubscribe link"],
+      ["Reviews", "Reviews are published after moderation. The team may decline reviews with insults, ads or other people's personal data"],
+      ["Contact", "Ask about these terms in the request chat or through the contacts on the site"],
     ]],
     consent: ["Consent to personal data processing", [
       ["What you agree to", "You allow the team to store and use the data from the form to answer your request and do the work"],

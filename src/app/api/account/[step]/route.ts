@@ -6,7 +6,7 @@ import { locales } from "@/lib/locale";
 import { emailField } from "@/lib/order-form";
 import { clientIp, HttpError, orderIdFromToken, rateLimit } from "@/lib/security";
 
-const register = z.object({ token: z.string().max(100), email: emailField, news: z.boolean(), locale: z.enum(locales) });
+const register = z.object({ token: z.string().max(100).optional(), email: emailField, news: z.boolean(), locale: z.enum(locales) });
 const login = z.object({ email: emailField, locale: z.enum(locales) });
 
 export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
@@ -14,11 +14,11 @@ export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
   switch (step) {
     case "register": {
       const r = await body(req, register);
-      const orderId = await orderIdFromToken(r.token);
-      if (!orderId) throw new HttpError(404, "not_found");
+      const orderId = r.token ? await orderIdFromToken(r.token) : null;
+      if (r.token && !orderId) throw new HttpError(404, "not_found");
       await rateLimit(`acode-ip:${ip}`, 8, 3600);
       await rateLimit(`acode:${r.email}`, 4, 3600);
-      return void (await startCode({ email: r.email, purpose: "register", orderId, news: r.news, locale: r.locale }));
+      return void (await startCode({ email: r.email, purpose: "register", orderId: orderId ?? undefined, news: r.news, locale: r.locale }));
     }
     case "login": {
       const r = await body(req, login);
