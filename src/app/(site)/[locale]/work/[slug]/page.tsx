@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Crumbs } from "@/components/Sections";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Zoom } from "@/components/Interactive";
 import { OrderButton } from "@/components/Order";
-import { alternates } from "@/lib/seo";
+import { pageMeta } from "@/lib/seo";
 import { siteView } from "@/lib/site-view";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -21,7 +22,7 @@ export async function generateStaticParams({ params }: { params: { locale: strin
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { v, p } = await load(props);
-  return { title: `${p.title}: ${p.type}`, description: p.description, alternates: alternates(v.locale, `/work/${p.slug}`) };
+  return pageMeta({ locale: v.locale, path: `/work/${p.slug}`, title: `${p.title}: ${p.type}`, description: p.description, brand: v.settings.brand.teamName });
 }
 
 export default async function ProjectPage(props: Props) {
@@ -29,7 +30,8 @@ export default async function ProjectPage(props: Props) {
   const { t, locale } = v;
   return (
     <div className="wrap inner">
-      <Link className="back" href={`/${locale}#work`}><Icon name="back" />{t.work.back}</Link>
+      <Crumbs v={v} plain trail={[{ name: t.pages.work.nav, path: "/work" }, { name: p.title, path: `/work/${p.slug}` }]} />
+      <Link className="back" href={`/${locale}/work`}><Icon name="back" />{t.work.back}</Link>
       <h1>{p.title}</h1>
       <Zoom src={p.image} w={p.w} h={p.h} alt={`${p.type}: ${p.title}`} label={t.work.zoom} close={t.nav.close} />
       <div className="project-info">

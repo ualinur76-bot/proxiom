@@ -10,6 +10,7 @@ import { OrderButton, OrderProvider } from "@/components/Order";
 import { siteUrl } from "@/lib/demo";
 import { fill, locales } from "@/lib/locale";
 import { siteView } from "@/lib/site-view";
+import { brandNames, ld, ogLocale, sections } from "@/lib/seo";
 
 // Pages are static and refreshed when an administrator saves something.
 // The interval is only a safety net
@@ -26,10 +27,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = fill(t.meta.description, { price: minPrice }).replace(/\u00a0/g, " ");
   return {
     metadataBase: new URL(siteUrl()),
-    title: { default: `${t.meta.title} | ${team}`, template: `%s | ${team}` },
+    title: { default: t.pages.home.title.replace("PROXIOM", team), template: `%s | ${team}` },
     description,
-    openGraph: { type: "website", siteName: team, locale: { ru: "ru_RU", kk: "kk_KZ", en: "en_US" }[locale], images: [{ url: `/og-${locale}.png`, width: 1200, height: 630, alt: `${t.meta.title} | ${team}` }] },
+    applicationName: team,
+    openGraph: { type: "website", siteName: team, locale: ogLocale[locale], images: [{ url: `/og-${locale}.png`, width: 1200, height: 630, alt: team }] },
     twitter: { card: "summary_large_image" },
+    // Search Console ownership by meta tag, only when the team set the code in Vercel
+    ...(process.env.GOOGLE_SITE_VERIFICATION && { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }),
   };
 }
 
@@ -41,10 +45,22 @@ export default async function Layout({ params, children }: Props) {
     [at("work"), t.nav.work], [at("services"), t.nav.services], [at("process"), t.nav.process], [at("reviews"), t.nav.reviews], [at("faq"), t.nav.faq], [at("contacts"), t.nav.contacts],
   ];
   const quick = socials.map((s) => ({ href: s.url, icon: s.icon, label: s.label }));
+  // Real pages of the site, also listed for Google as the site's main navigation
+  const pages = sections.map(({ key }) => ({ href: `/${locale}/${key}`, label: t.pages[key].nav }));
+  const base = siteUrl();
+  const graph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", "@id": `${base}/#organization`, name: team, alternateName: brandNames(team).filter((n) => n !== team), url: `${base}/`, logo: { "@type": "ImageObject", url: `${base}/logo-512.png`, width: 512, height: 512 }, ...(socials.length && { sameAs: socials.map((x) => x.url) }) },
+      { "@type": "WebSite", "@id": `${base}/#website`, name: team, alternateName: brandNames(team).filter((n) => n !== team), url: `${base}/`, inLanguage: locales, publisher: { "@id": `${base}/#organization` } },
+      ...pages.map((p) => ({ "@type": "SiteNavigationElement", name: p.label, url: base + p.href, isPartOf: { "@id": `${base}/#website` } })),
+    ],
+  };
   return (
     <html lang={locale} data-scroll-behavior="smooth">
       <body>
         <a className="skip" href="#main">{t.nav.skip}</a>
+        <script type="application/ld+json" dangerouslySetInnerHTML={ld(graph)} />
         <PageBehaviour />
         <OrderProvider t={t.order} account={t.account} errors={t.errors} close={t.nav.close} locale={locale} team={team} services={services.map((s) => ({ slug: s.slug, title: s.title, messageName: s.messageName, price: s.kzt }))}>
           <header className="header">
@@ -66,7 +82,11 @@ export default async function Layout({ params, children }: Props) {
                 {!socials.length && <p>{t.contacts.none}</p>}
                 <OrderButton className="footer-order">{t.contacts.write}</OrderButton>
               </div>
-              <nav aria-label={t.nav.menu}>{links.slice(0, 5).map(([href, label]) => <HashLink key={href} href={href}>{label}</HashLink>)}</nav>
+              <nav aria-label={t.pages.sections}>
+                <h2>{t.pages.sections}</h2>
+                <Link href={`/${locale}`}>{t.pages.home.crumb}</Link>
+                {pages.map((p) => <Link key={p.href} href={p.href}>{p.label}</Link>)}
+              </nav>
             </div>
             <div className="wrap footer-legal">
               <span>{new Date().getFullYear()} {team}. {t.footer.rights}</span>

@@ -37,12 +37,12 @@ export function MobileMenu({ links, t, locale, children }: { links: [string, str
 }
 
 export function Quiz({ t, services }: { t: Dict["quiz"]; services: { slug: string; title: string; price: string; short: string }[] }) {
-  const [answers, setAnswers] = useState<string[]>([]);
+  const [answers, setAnswers] = useState<number[]>([]); // option number for each question
   const box = useRef<HTMLDivElement>(null);
   const step = answers.length;
-  const go = (next: string[]) => { setAnswers(next); box.current?.focus({ preventScroll: true }); };
+  const go = (next: number[]) => { setAnswers(next); box.current?.focus({ preventScroll: true }); };
   // The first question weighs more: what is shown decides the type of site
-  const score = (slug: string) => answers.reduce((n, a, i) => n + (a === slug ? (i === 0 ? 1.5 : 1) : 0), 0);
+  const score = (slug: string) => answers.reduce((n, a, i) => n + (t.q[i].a[a]?.[0] === slug ? (i === 0 ? 1.5 : 1) : 0), 0);
   const best = [...services].sort((a, b) => score(b.slug) - score(a.slug))[0];
   if (!services.length) return null;
   return (
@@ -52,7 +52,7 @@ export function Quiz({ t, services }: { t: Dict["quiz"]; services: { slug: strin
         <>
           <p className="quiz-step">{fill(t.step, { n: step + 1 })}</p>
           <h3>{t.q[step].title}</h3>
-          <div className="quiz-options">{t.q[step].a.map(([slug, label]) => <button type="button" key={label} onClick={() => go([...answers, slug])}>{label}</button>)}</div>
+          <div className="quiz-options">{t.q[step].a.map(([, label], n) => <button type="button" key={label} onClick={() => go([...answers, n])}>{label}</button>)}</div>
           {step > 0 && <button type="button" className="text-btn" onClick={() => go(answers.slice(0, -1))}>{t.back}</button>}
         </>
       ) : (
@@ -60,7 +60,7 @@ export function Quiz({ t, services }: { t: Dict["quiz"]; services: { slug: strin
           <h3>{fill(t.result, { type: best.title })}</h3>
           <p>{best.short}</p>
           <p className="quiz-price">{best.price}</p>
-          <div className="row center"><OrderButton slug={best.slug}>{t.cta}</OrderButton><button type="button" className="text-btn" onClick={() => go([])}>{t.again}</button></div>
+          <div className="row center"><OrderButton slug={best.slug} quiz={{ picks: answers, q: t.q }}>{t.cta}</OrderButton><button type="button" className="text-btn" onClick={() => go([])}>{t.again}</button></div>
         </div>
       )}
     </div>

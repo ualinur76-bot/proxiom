@@ -3,7 +3,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { adminRoute, body, uuid } from "@/lib/http";
 import { logEvent } from "@/lib/log";
-import { messageSchema, statuses, text } from "@/lib/order-form";
+import { rawDict } from "@/i18n";
+import { locales } from "@/lib/locale";
+import { messageSchema, quizAnswers, statuses, text } from "@/lib/order-form";
 import { addMessage, chatPath, getOrder, readMessages, setStatus } from "@/lib/orders";
 import { HttpError } from "@/lib/security";
 import { siteUrl } from "@/lib/demo";
@@ -13,7 +15,9 @@ type P = { section: string; id: string };
 async function orderDetails(id: string) {
   const order = await getOrder(id);
   const notes = await db()`select id, body, created_at from order_notes where order_id = ${id} order by created_at desc`;
-  return { ...order, notes: [...notes], chatUrl: siteUrl() + (await chatPath(order)) };
+  // the picked quiz options in every panel language
+  const quizText = Object.fromEntries(locales.map((l) => [l, quizAnswers(rawDict[l].quiz.q, order.quiz)]));
+  return { ...order, notes: [...notes], quizText, chatUrl: siteUrl() + (await chatPath(order)) };
 }
 
 export const GET = adminRoute<P>(async (_req, { section, id }) => {

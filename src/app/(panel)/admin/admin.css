@@ -72,3 +72,4 @@ body { -webkit-user-select: none; user-select: none; } input, textarea, .db-tabl
 .db-table th button { padding: 10px 12px; font-weight: 650; color: var(--steel); }
 .db-table td { padding: 8px 12px; border-top: 1px solid var(--line); white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
 .db-table tbody tr:hover { background: #f6f8fb; }
+.quiz-answers { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgb(14 26 51 / .12); } .quiz-answers h3 { font-size: 1rem; margin: 0 0 10px; }

@@ -7,13 +7,13 @@ import { siteUrl } from "./demo";
 import { adminUrl, renderMail, sendMail } from "./email";
 import { intl, pick, type Locale } from "./locale";
 import { logEvent, notify } from "./log";
-import { buildMessage, showPhone, type ContactMethod, type OrderInput, type Status } from "./order-form";
+import { buildMessage, quizAnswers, showPhone, type ContactMethod, type OrderInput, type Status } from "./order-form";
 import { chatToken, HttpError } from "./security";
 
 export type Order = {
   id: string; number: string; client_id: string; service_slug: string; service_title: string; name: string; phone: string; email: string;
   description: string; budget: string; contact_method: ContactMethod; locale: Locale; email_consent: boolean;
-  status: Status; payment_visible: boolean; chat_rev: number; created_at: Date; updated_at: Date;
+  status: Status; payment_visible: boolean; quiz: number[]; chat_rev: number; created_at: Date; updated_at: Date;
 };
 export type Message = { id: number; sender: "client" | "admin"; body: string; created_at: Date; read_at: Date | null };
 
@@ -26,7 +26,8 @@ export async function createOrder(input: OrderInput, accountId: string | null = 
   if (!service) throw new HttpError(400, "validation", ["serviceSlug"]);
   const settings = await getSettings();
   const ruText = pick(service.i18n, "ru");
-  const message = buildMessage(rawDict[input.locale].order, settings.brand.teamName, pick(service.i18n, input.locale).messageName, input);
+  const quiz = input.quiz.length === rawDict.ru.quiz.q.length ? input.quiz : []; // only a finished quiz
+  const message = buildMessage(rawDict[input.locale].order, settings.brand.teamName, pick(service.i18n, input.locale).messageName, input, quizAnswers(rawDict[input.locale].quiz.q, quiz));
 
   const order = await sql.begin(async (tx) => {
     // Same phone means the same client. A client who registered an Email gets letters for new requests too
@@ -36,9 +37,9 @@ export async function createOrder(input: OrderInput, accountId: string | null = 
       select c.id, a.email from c left join accounts a on a.id = c.account_id`;
     const email = client.email ?? "";
     const [o] = await tx<Order[]>`
-      insert into orders (client_id, service_slug, service_title, name, phone, email, description, budget, contact_method, locale, email_consent)
+      insert into orders (client_id, service_slug, service_title, name, phone, email, description, budget, contact_method, locale, email_consent, quiz)
       values (${client.id}, ${service.slug}, ${ruText.title}, ${input.name}, ${input.phone}, ${email}, ${input.description}, ${input.budget},
-              ${input.contactMethod}, ${input.locale}, ${Boolean(email)}) returning *`;
+              ${input.contactMethod}, ${input.locale}, ${Boolean(email)}, ${tx.json(quiz)}) returning *`;
     await tx`insert into messages (order_id, sender, body) values (${o.id}, 'client', ${message})`;
     return o;
   });
@@ -56,6 +57,7 @@ export async function createOrder(input: OrderInput, accountId: string | null = 
           [t.mail.number, order.number], [t.mail.date, when(order.created_at, lang)], [t.chat.type, pick(service.i18n, lang).title], [t.order.name, order.name],
           [t.order.phone, showPhone(order.phone)], [t.mail.email, order.email], [t.order.description, order.description], [t.order.budget, order.budget],
           [t.order.method, t.order.methods[order.contact_method]],
+          ...quizAnswers(t.quiz.q, order.quiz),
         ],
         button: { label: t.mail.openPanel, url: adminUrl(`orders/${order.id}`) },
       })),

@@ -102,6 +102,7 @@ const strings = {
   description: ["О проекте", "Жоба туралы", "About the project"],
   method: ["Удобная связь", "Ыңғайлы байланыс", "Preferred contact"],
   mailAgree: ["Письма клиенту", "Клиентке хаттар", "Letters to the client"],
+  quizAnswers: ["Ответы клиента на 3 вопроса", "Клиенттің 3 сұраққа жауаптары", "Client answers to the 3 questions"],
   yes: ["Согласен", "Келіседі", "Agreed"],
   no: ["Не согласен", "Келіспейді", "Not agreed"],
   nothing: ["Ничего не найдено", "Ештеңе табылмады", "Nothing found"],

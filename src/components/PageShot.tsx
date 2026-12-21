@@ -1,10 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-/**
- * A full-page screenshot in a 16:10 frame. On hover the page scrolls down smoothly,
- * on touch screens it scrolls by itself. Speed follows the page length.
- */
+/** A full-page screenshot shown as a still 16:10 frame with the top of the site. The project page opens the whole page. */
 export function shotVars(w: number, h: number) {
   const frame = (w * 10) / 16;
   const shift = Math.max(0, h - frame) / h; // part of the image height that has to move

@@ -3,7 +3,7 @@ import type { Dict } from "./ru";
 export const en: Dict = {
   meta: {
     title: "Websites for business",
-    description: "Landing pages, business card sites, catalogues and promo sites from {price}. Prices in tenge and roubles, our work and requests without registration",
+    description: "PROXIOM: landing pages, business card sites, catalogues and promo sites from {price}. Prices in tenge and roubles, our work and requests without registration",
   },
   nav: { register: "Sign up", login: "Sign in", account: "Account", work: "Work", services: "Services and prices", process: "How we work", reviews: "Reviews", faq: "Questions", contacts: "Contacts", menu: "Menu", close: "Close", skip: "Skip to content", language: "Language" },
   hero: { order: "Order a website", work: "Our work", badge: "no registration", facets: "Four types of sites shown on our own projects" },
@@ -61,7 +61,8 @@ export const en: Dict = {
     preview: "Show the message", ready: "Your message is ready", readyLead: "Check the text. It is sent only after you press the button",
     copy: "Copy the message", copied: "Copied", edit: "Edit details", send: "Send the request", sending: "Sending",
     done: "Request {number} received", doneLead: "Save the chat link. It shows the status and lets you write to us without a password", openChat: "Open the chat", copyLink: "Copy the link",
-    msg: { hello: "Hello! I am interested in {type} from the {team} team. I would like to discuss the details, the price and the timeline.", about: "About the project", budget: "Budget", contact: "Preferred contact" },
+    quizTitle: "Answers to the 3 questions", quizDrop: "Remove the answers from the request",
+    msg: { hello: "Hello! I am interested in {type} from the {team} team. I would like to discuss the details, the price and the timeline.", about: "About the project", budget: "Budget", contact: "Preferred contact", quiz: "Answers to the 3 questions" },
   },
   chat: {
     title: "Request {number}", status: "Status", created: "Created", type: "Type of site", messages: "Chat with the team", you: "You", placeholder: "Write a message",
@@ -75,6 +76,16 @@ export const en: Dict = {
     code_wrong: "The code does not match. Check the digits", code_expired: "The code expired or attempts ran out. Request a new one", 
     validation: "Check the highlighted fields", rate_limited: "Too many attempts. Wait a little and try again", server: "It was not sent. Try again in a minute", network: "No connection. Check your internet",
     name: "Enter a name, at least 2 letters", phone: "Enter the number with its code, for example +7 700 000 00 00", email: "Check the email address", description: "Describe the project, at least 10 characters", consent: "We need your consent to reply", rating: "Choose a rating", body: "Write at least 10 characters", serviceSlug: "Choose a type of site",
+  },
+  pages: {
+    home: { title: "PROXIOM: websites for business", crumb: "Home" },
+    services: { title: "Website services and prices", description: "Landing page, business card site, catalogue and promo site from {price}. Prices in tenge and roubles, what each type includes and who it suits", nav: "Services and prices" },
+    work: { title: "Our work: website examples", description: "Four PROXIOM team projects: a landing page, a business card site, a catalogue and a promo site. Full-page screenshots and links to live sites", nav: "Work" },
+    about: { title: "About us and how we work", description: "Who PROXIOM are, what sets us apart and what happens after a request: 7 steps from the first message to a published site", nav: "About us" },
+    reviews: { title: "Client reviews", description: "Client reviews of the PROXIOM team. We publish only real reviews after moderation", nav: "Reviews" },
+    faq: { title: "Questions and answers", description: "Answers to common questions about getting a website from PROXIOM: prices, timing, payment, registration and what to prepare", nav: "Questions" },
+    contacts: { title: "Contacts and website request", description: "Message PROXIOM on WhatsApp, Telegram or Instagram, or send a website request. We reply in a private chat", nav: "Contacts" },
+    sections: "Sections", allWork: "All work", allServices: "More about services", aboutMore: "More about us", reviewsMore: "All reviews", faqMore: "All questions",
   },
   account: {
     registerLead: "Enter your email. We will send a code, then replies from the team, request status and news will come there", toLogin: "Already have an account? Sign in", signUp: "Sign up", toRegister: "No account yet? Sign up",

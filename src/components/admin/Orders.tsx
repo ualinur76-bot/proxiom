@@ -1,4 +1,5 @@
 "use client";
+import { Fragment } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -9,7 +10,7 @@ import type { Service } from "@/lib/content";
 import { useAdmin, useDebounced, useLoad } from "./context";
 
 type Row = { id: string; number: string; name: string; phone: string; service_slug: string; service_title: string; budget: string; status: Status; created_at: string; unread: number };
-type Details = Row & { email: string; description: string; contact_method: "phone" | "whatsapp" | "telegram" | "email"; email_consent: boolean; payment_visible: boolean; chatUrl: string; notes: { id: string; body: string; created_at: string }[] };
+type Details = Row & { email: string; description: string; contact_method: "phone" | "whatsapp" | "telegram" | "email"; email_consent: boolean; payment_visible: boolean; chatUrl: string; quizText?: Record<string, [string, string][]>; notes: { id: string; body: string; created_at: string }[] };
 
 export const StatusTag = ({ status }: { status: Status }) => { const { status: names } = useAdmin(); return <span className="tag" data-status={status}>{names[status]}</span>; };
 
@@ -56,7 +57,7 @@ export function ContactLinks({ o }: { o: Pick<Details, "phone" | "email"> }) {
 }
 
 export function OrderCard({ id }: { id: string }) {
-  const { t, status: names, methods, date, toast, fail, ask } = useAdmin();
+  const { t, status: names, methods, date, toast, fail, ask, locale } = useAdmin();
   const router = useRouter();
   const url = `/api/admin/orders/${id}`;
   const { data: o, setData } = useLoad<Details>(url);
@@ -78,6 +79,9 @@ export function OrderCard({ id }: { id: string }) {
               <dt>{t.type}</dt><dd>{o.service_title}</dd><dt>{t.budget}</dt><dd>{o.budget || "-"}</dd><dt>{t.method}</dt><dd>{methods[o.contact_method]}</dd>
               <dt>{t.mailAgree}</dt><dd>{o.email_consent ? t.yes : t.no}</dd><dt>{t.description}</dt><dd className="pre">{o.description}</dd>
             </dl>
+            {(o.quizText?.[locale] ?? []).length > 0 && (
+              <div className="quiz-answers"><h3>{t.quizAnswers}</h3><dl className="facts">{o.quizText![locale].map(([q, a]) => <Fragment key={q}><dt>{q}</dt><dd>{a}</dd></Fragment>)}</dl></div>
+            )}
             <div className="row"><Link className="b main" href={`/admin/chats/${id}`}>{t.openChat}</Link><ContactLinks o={o} /></div>
           </section>
           <section className="box">

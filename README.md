@@ -32,6 +32,7 @@ Next.js (App Router), TypeScript, PostgreSQL, Vercel Blob, Gmail API. Работ
 | `NEXT_PUBLIC_SITE_URL` | да | Адрес сайта для ссылок в письмах и SEO, например `https://proxiom.kz` |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | вариант 1 | Gmail API. Сам ящик подключается кнопкой в панели |
 | `RESEND_API_KEY`, `RESEND_FROM` | вариант 2 | Отправка через Resend, нужен подтверждённый домен |
+| `GOOGLE_SITE_VERIFICATION` | нет | Код из Google Search Console (способ «HTML-тег», только значение `content`) |
 
 Заполните один почтовый вариант. Если заданы оба, используется Gmail.
 
@@ -51,6 +52,15 @@ Next.js (App Router), TypeScript, PostgreSQL, Vercel Blob, Gmail API. Работ
 7. Откройте `/admin`, введите Email и пароль и нажмите «Подключить Gmail». Войдите в Gmail администратора и разрешите отправку писем. Код входа придёт туда же. Позже другой ящик подключается в «Настройки», «Gmail».
 
 Google покажет «Приложение не проверено»: нажмите «Дополнительно» и «Перейти». Для вашего собственного ящика проверка Google не нужна.
+
+### Google Search Console и поиск по «Proxiom»
+
+1. Откройте https://search.google.com/search-console и добавьте ресурс «Префикс URL»: `https://proxiom.vercel.app/`.
+2. Выберите проверку «HTML-тег», скопируйте значение `content` в `GOOGLE_SITE_VERIFICATION` в Vercel, сделайте Redeploy и нажмите «Подтвердить».
+3. В разделе «Файлы Sitemap» отправьте `https://proxiom.vercel.app/sitemap.xml`.
+4. В «Проверке URL» запросите индексирование `/ru`, `/kk`, `/en` и страниц разделов.
+
+Что уже есть на сайте: у каждой страницы свой title и description на трёх языках, `lang`, canonical и hreflang (ru, kk, en, x-default), разметка Schema.org Organization и WebSite с официальным названием PROXIOM, SiteNavigationElement и хлебные крошки. Разделы открываются по своим адресам: `/ru/services`, `/ru/work`, `/ru/about`, `/ru/reviews`, `/ru/faq`, `/ru/contacts` (и то же для `/kk`, `/en`), ссылки на них стоят в подвале. Дополнительные ссылки под сайтом в выдаче Google показывает сам и только когда сочтёт полезным, обычно через несколько недель после индексации. Гарантировать их нельзя.
 
 ### Production, Preview и Development
 

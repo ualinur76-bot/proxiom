@@ -29,6 +29,8 @@ export const orderSchema = z.object({
   consent: z.literal(true),
   locale: z.enum(locales),
   website: z.string().max(200), // honeypot, people never see it
+  // answers to the 3 quiz questions: the number of the chosen option for each question, texts come from the dictionary
+  quiz: z.array(z.number().int().min(0).max(3)).max(3).default([]),
 });
 export type OrderInput = z.infer<typeof orderSchema>;
 
@@ -44,10 +46,20 @@ export const messageSchema = z.object({ body: text(1, 3000) });
 
 export const showPhone = (d: string) => (/^7\d{10}$/.test(d) ? `+7 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9)}` : d && `+${d}`);
 
-export function buildMessage(t: Dict["order"], team: string, type: string, o: Pick<OrderInput, "name" | "phone" | "description" | "budget" | "contactMethod">) {
+/** The quiz questions with the options the client picked, in the dictionary's language. */
+export function quizAnswers(q: Dict["quiz"]["q"], picks: unknown): [string, string][] {
+  if (!Array.isArray(picks)) return [];
+  return picks.flatMap((n, i) => {
+    const a = typeof n === "number" ? q[i]?.a[n] : undefined;
+    return a ? [[q[i].title, a[1]] as [string, string]] : [];
+  });
+}
+
+export function buildMessage(t: Dict["order"], team: string, type: string, o: Pick<OrderInput, "name" | "phone" | "description" | "budget" | "contactMethod">, quiz: [string, string][] = []) {
   const lines = [
     `${t.name}: ${o.name}`, `${t.phone}: ${showPhone(o.phone)}`,
     `${t.msg.about}: ${o.description}`, o.budget && `${t.msg.budget}: ${o.budget}`, `${t.msg.contact}: ${t.methods[o.contactMethod]}`,
   ].filter(Boolean);
-  return `${fill(t.msg.hello, { type, team })}\n\n${lines.join("\n")}`.replace(/\u00a0/g, " ");
+  const answers = quiz.length ? `\n\n${t.msg.quiz}:\n${quiz.map(([q, a]) => `${q} ${a}`).join("\n")}` : "";
+  return `${fill(t.msg.hello, { type, team })}\n\n${lines.join("\n")}${answers}`.replace(/\u00a0/g, " ");
 }

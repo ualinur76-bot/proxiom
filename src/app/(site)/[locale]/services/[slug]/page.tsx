@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Crumbs } from "@/components/Sections";
 import { notFound } from "next/navigation";
 import { OrderButton } from "@/components/Order";
 import { PageShot } from "@/components/PageShot";
 import { Schematic } from "@/components/Schematic";
-import { alternates } from "@/lib/seo";
+import { pageMeta } from "@/lib/seo";
 import { siteView } from "@/lib/site-view";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -21,7 +22,7 @@ export async function generateStaticParams({ params }: { params: { locale: strin
 }
 export async function generateMetadata(p: Props): Promise<Metadata> {
   const { v, s } = await load(p);
-  return { title: `${s.title}: ${s.kzt}`, description: `${s.short}. ${s.fits}`, alternates: alternates(v.locale, `/services/${s.slug}`) };
+  return pageMeta({ locale: v.locale, path: `/services/${s.slug}`, title: `${s.title}: ${s.kzt}`, description: `${s.short}. ${s.fits}`, brand: v.settings.brand.teamName });
 }
 
 export default async function ServicePage(p: Props) {
@@ -30,6 +31,7 @@ export default async function ServicePage(p: Props) {
   const example = v.projects.find((x) => x.service === s.slug);
   return (
     <div className="wrap inner">
+      <Crumbs v={v} plain trail={[{ name: t.pages.services.nav, path: "/services" }, { name: s.title, path: `/services/${s.slug}` }]} />
       <div className="service-page">
         <div>
           <h1>{s.title}</h1>

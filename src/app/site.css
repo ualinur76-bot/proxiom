@@ -111,13 +111,8 @@ html:lang(kk) .hero h1 { font-size: clamp(2.1rem, 3.7vw, 3.75rem); }
 .work-item:nth-child(even) .work-shot { order: 2; }
 /* a whole site in a 16:10 window: hovering scrolls it from top to bottom */
 .work-shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: transparent; -webkit-user-select: none; user-select: none; isolation: isolate; box-shadow: 0 1px 0 rgb(14 26 51 / .06), 0 18px 40px -28px rgb(14 26 51 / .55); transition: box-shadow .6s cubic-bezier(.2, .8, .2, 1), translate .6s cubic-bezier(.2, .8, .2, 1); }
-.work-shot img { position: absolute; inset: 0 0 auto; width: 100%; height: auto; max-width: none; will-change: transform; transform: translate3d(0, 0, 0); transition: transform 1.6s cubic-bezier(.65, 0, .35, 1); }
-/* the sites scroll by themselves, down and back up, each with its own head start */
-@media (prefers-reduced-motion: no-preference) {
-  .work-shot img { animation: page-scroll var(--dur) cubic-bezier(.45, .05, .35, 1) var(--delay, 1s) infinite alternate both; }
-  .work-item:nth-child(2) .work-shot { --delay: 3s; } .work-item:nth-child(3) .work-shot { --delay: 5s; } .work-item:nth-child(4) .work-shot { --delay: 7s; }
-  @keyframes page-scroll { 0%, 6% { transform: translate3d(0, 0, 0); } 94%, 100% { transform: translate3d(0, var(--shift), 0); } }
-}
+.work-shot img { position: absolute; inset: 0 0 auto; width: 100%; height: auto; max-width: none; }
+/* a still frame of the top of each site */
 @media (hover: hover) { .work-shot:hover { translate: 0 -4px; box-shadow: 0 1px 0 rgb(14 26 51 / .06), 0 30px 60px -30px rgb(14 26 51 / .6); } }
 .work-shot:focus-visible { outline-offset: 4px; }
 .work-info { display: grid; gap: 10px; justify-items: start; }
@@ -301,3 +296,29 @@ html:has(dialog[open]) { overflow: hidden; }
 .tag-status { background: var(--ink); color: #fff; padding: 4px 10px; font-size: .88rem; font-weight: 600; } .tag-status[data-status="done"] { background: #1f6b45; } .tag-status[data-status="cancelled"] { background: var(--steel); } .tag-status[data-status="agreement"], .tag-status[data-status="waiting"] { background: var(--signal); color: var(--ink); }
 .note-box { background: #fff; padding: 14px 18px; margin-bottom: 20px; font-weight: 600; }
 @media (max-width: 640px) { .account-orders a { grid-template-columns: 1fr auto; } .account-orders em { grid-column: 2; } .account-nav { min-width: 0; gap: 8px; } .account-nav .guest-only { display: none; } .account-link span { display: none; } .account-link { padding: 10px; } }
+
+/* section pages: breadcrumbs, "more" links, channels */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 22px; font-size: .9rem; color: var(--steel, #5b6b86); }
+.crumbs a { color: inherit; text-decoration: none; } .crumbs a:hover { color: var(--ink); }
+.crumbs span[aria-hidden] { margin-left: 6px; opacity: .6; }
+.crumbs [aria-current] { color: var(--ink); font-weight: 600; }
+.inner > .crumbs { padding-top: 0; margin-bottom: 18px; }
+.section-page-wrap > .section:first-of-type, .section-page-wrap > .wrap + .section { padding-top: clamp(24px, 3vw, 40px); }
+.section-page-wrap h1 { font-size: clamp(2rem, 4.4vw, 3.4rem); line-height: 1.05; margin: 0; text-wrap: balance; }
+.more { display: inline-flex; align-items: center; gap: 8px; margin-top: 28px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.more svg { rotate: 180deg; transition: translate .2s; } .more:hover svg { translate: 4px 0; }
+.team .more, .faq .more { margin-top: 18px; }
+.reviews .row { align-items: center; gap: 24px; }
+.reviews .row .more { margin-top: 0; }
+.channel-list { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.channel-list a { display: flex; align-items: center; gap: 14px; padding: 20px 22px; background: #fff; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 1.1rem; transition: translate .2s; }
+.channel-list a:hover { translate: 0 -3px; }
+.contacts-page + .order { padding-top: 0; }
+
+/* answers from the 3-question quiz, shown in the order form */
+.quiz-picked { background: #eef2f6; padding: 16px 18px; margin-bottom: 18px; }
+.quiz-picked p { margin: 0 0 8px; }
+.quiz-picked dl { margin: 0; display: grid; gap: 6px; }
+.quiz-picked dt { font-size: .85rem; color: var(--steel, #5b6b86); }
+.quiz-picked dd { margin: 0; font-weight: 600; }
+.quiz-picked .text-btn { margin-top: 10px; padding: 0; font-size: .9rem; }

@@ -4,22 +4,26 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import type { Dict } from "@/i18n";
 import { api, ApiError, copy } from "@/lib/client";
 import { fill, type Locale } from "@/lib/locale";
-import { buildMessage, contactMethods, orderSchema, showPhone, type OrderInput } from "@/lib/order-form";
+import { buildMessage, contactMethods, orderSchema, quizAnswers, showPhone, type OrderInput } from "@/lib/order-form";
 import { ConnectEmail } from "./AccountForms";
 import { Icon } from "./Icon";
 
 export type OrderService = { slug: string; title: string; messageName: string; price: string };
 type Shared = { t: Dict["order"]; account: Dict["account"]; errors: Dict["errors"]; close: string; services: OrderService[]; locale: Locale; team: string };
-const Context = createContext<(Shared & { open: (slug?: string) => void }) | null>(null);
+const Context = createContext<(Shared & { open: (slug?: string, quiz?: Quiz) => void }) | null>(null);
+/** The quiz questions and the option numbers the visitor picked. */
+export type Quiz = { picks: number[]; q: Dict["quiz"]["q"] };
 const useOrder = () => useContext(Context)!;
 
 /** One dialog per page. Any button opens it with the right type already chosen. */
 export function OrderProvider({ children, ...shared }: Shared & { children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [slug, setSlug] = useState<string>();
+  const [quiz, setQuiz] = useState<Quiz>();
   const [round, setRound] = useState(0);
-  const open = (next?: string) => {
+  const open = (next?: string, answers?: Quiz) => {
     setSlug(next);
+    setQuiz(answers);
     setRound((n) => n + 1);
     ref.current?.showModal();
   };
@@ -29,16 +33,16 @@ export function OrderProvider({ children, ...shared }: Shared & { children: Reac
       <dialog ref={ref} className="dialog" aria-label={shared.t.dialog} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         <div className="dialog-in">
           <button className="icon-btn dialog-x" onClick={() => ref.current?.close()} aria-label={shared.close}><Icon name="close" /></button>
-          {round > 0 && <OrderForm key={round} slug={slug} heading={shared.t.dialog} />}
+          {round > 0 && <OrderForm key={round} slug={slug} quiz={quiz} heading={shared.t.dialog} />}
         </div>
       </dialog>
     </Context.Provider>
   );
 }
 
-export function OrderButton({ slug, className = "btn", children, badge }: { slug?: string; className?: string; children: ReactNode; badge?: string }) {
+export function OrderButton({ slug, quiz, className = "btn", children, badge }: { slug?: string; quiz?: Quiz; className?: string; children: ReactNode; badge?: string }) {
   const { open } = useOrder();
-  const button = <button type="button" className={className} onClick={() => open(slug)}>{children}</button>;
+  const button = <button type="button" className={className} onClick={() => open(slug, quiz)}>{children}</button>;
   return badge ? <span className="with-badge">{button}<span className="badge">{badge}</span></span> : button;
 }
 
@@ -46,8 +50,9 @@ export function OrderButton({ slug, className = "btn", children, badge }: { slug
 export function maskPhone(next: string, prev: string) {
   let d = next.replace(/\D/g, "");
   if (next.length < prev.length && d === prev.replace(/\D/g, "")) d = d.slice(0, -1); // backspace over a bracket or dash
-  if (d.length > 10 && /^[78]/.test(d)) d = d.slice(1);
-  else if (d.startsWith("7") && prev.replace(/\D/g, "").startsWith("7")) d = d.slice(1);
+  if (/^\s*\+\s*7/.test(next)) d = d.slice(1); // the +7 already in the field
+  const had = prev.replace(/\D/g, "").slice(1).length; // digits after +7 before this change
+  if (d.length > 10 && had < 10 && /^[78]/.test(d)) d = d.slice(1); // 8 700... or 7 700... pasted after it
   d = d.slice(0, 10);
   const p = [d.slice(0, 3), d.slice(3, 6), d.slice(6, 8), d.slice(8, 10)];
   return "+7 " + (d ? `(${p[0]}${d.length > 3 ? `) ${p[1]}` : ""}${d.length > 6 ? `-${p[2]}` : ""}${d.length > 8 ? `-${p[3]}` : ""}` : "");
@@ -55,7 +60,7 @@ export function maskPhone(next: string, prev: string) {
 
 const empty = { name: "", phone: "", description: "", budget: "", contactMethod: "whatsapp" as OrderInput["contactMethod"], consent: false, website: "" };
 
-export function OrderForm({ slug, heading }: { slug?: string; heading?: string }) {
+export function OrderForm({ slug, heading, quiz }: { slug?: string; heading?: string; quiz?: Quiz }) {
   const { t, account, errors, services, locale, team } = useOrder();
   const id = useId();
   const top = useRef<HTMLDivElement>(null);
@@ -65,6 +70,8 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [picks, setPicks] = useState(quiz?.picks ?? []);
+  const answers = quiz ? quizAnswers(quiz.q, picks) : [];
   const [result, setResult] = useState<{ number: string; chat: string; registered: boolean }>();
   const set = (patch: Partial<typeof v>) => {
     setV({ ...v, ...patch });
@@ -73,8 +80,8 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
   const service = services.find((s) => s.slug === v.serviceSlug);
   useEffect(() => { if (stage !== "form") top.current?.focus(); }, [stage]);
 
-  const parsed = orderSchema.safeParse({ ...v, locale });
-  const message = parsed.success && service ? buildMessage(t, team, service.messageName, parsed.data) : "";
+  const parsed = orderSchema.safeParse({ ...v, locale, quiz: picks });
+  const message = parsed.success && service ? buildMessage(t, team, service.messageName, parsed.data, answers) : "";
 
   function preview(e: React.FormEvent) {
     e.preventDefault();
@@ -88,7 +95,7 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
     setBusy(true);
     setFailure("");
     try {
-      setResult(await api("/api/orders", { ...v, locale }));
+      setResult(await api("/api/orders", { ...v, locale, quiz: picks }));
       setStage("done");
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "network";
@@ -146,6 +153,13 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
   return (
     <form className="order-form" onSubmit={preview} noValidate>
       {heading && <h2>{heading}</h2>}
+      {answers.length > 0 && (
+        <div className="quiz-picked">
+          <p><b>{t.quizTitle}</b></p>
+          <dl>{answers.map(([q, a]) => <div key={q}><dt>{q}</dt><dd>{a}</dd></div>)}</dl>
+          <button type="button" className="text-btn" onClick={() => setPicks([])}>{t.quizDrop}</button>
+        </div>
+      )}
       <fieldset>
         <legend>{t.type}</legend>
         <div className="choices">

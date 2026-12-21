@@ -198,6 +198,7 @@ create table if not exists accounts (
   created_at timestamptz not null default now(),
   last_login_at timestamptz
 );
+alter table orders add column if not exists quiz jsonb not null default '[]'::jsonb;
 alter table clients add column if not exists account_id uuid references accounts(id) on delete set null;
 create index if not exists clients_account_idx on clients (account_id);
 
