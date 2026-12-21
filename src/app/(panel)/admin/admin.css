@@ -62,6 +62,7 @@ dialog { border: 0; margin: auto; padding: 24px; color: var(--ink); width: min(7
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }
 html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+body { -webkit-user-select: none; user-select: none; } input, textarea, .db-table td, .pre, .bubble p { -webkit-user-select: text; user-select: text; } img, a { -webkit-user-drag: none; }
 .db-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .db-tables .box { margin: 0; text-align: left; display: grid; gap: 4px; } .db-tables .box:hover { background: #f6f8fb; } .db-tables span { color: var(--steel); }
 .db-name { display: flex; align-items: baseline; gap: 10px; } .db-name small { display: inline; }

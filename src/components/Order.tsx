@@ -42,6 +42,17 @@ export function OrderButton({ slug, className = "btn", children, badge }: { slug
   return badge ? <span className="with-badge">{button}<span className="badge">{badge}</span></span> : button;
 }
 
+/** +7 is always there; the visitor types the remaining 10 digits, pasted 8 700... or +7 700... works too. */
+export function maskPhone(next: string, prev: string) {
+  let d = next.replace(/\D/g, "");
+  if (next.length < prev.length && d === prev.replace(/\D/g, "")) d = d.slice(0, -1); // backspace over a bracket or dash
+  if (d.length > 10 && /^[78]/.test(d)) d = d.slice(1);
+  else if (d.startsWith("7") && prev.replace(/\D/g, "").startsWith("7")) d = d.slice(1);
+  d = d.slice(0, 10);
+  const p = [d.slice(0, 3), d.slice(3, 6), d.slice(6, 8), d.slice(8, 10)];
+  return "+7 " + (d ? `(${p[0]}${d.length > 3 ? `) ${p[1]}` : ""}${d.length > 6 ? `-${p[2]}` : ""}${d.length > 8 ? `-${p[3]}` : ""}` : "");
+}
+
 const empty = { name: "", phone: "", description: "", budget: "", contactMethod: "whatsapp" as OrderInput["contactMethod"], consent: false, website: "" };
 
 export function OrderForm({ slug, heading }: { slug?: string; heading?: string }) {
@@ -149,8 +160,10 @@ export function OrderForm({ slug, heading }: { slug?: string; heading?: string }
       <div className="two">
         {field("name", t.name, (p) => <input {...p} autoComplete="name" maxLength={80} value={v.name} onChange={(e) => set({ name: e.target.value })} />)}
         {field("phone", t.phone, (p) => (
-          <input {...p} type="tel" autoComplete="tel" placeholder="+7 (___) ___-__-__" maxLength={30} value={v.phone} onChange={(e) => set({ phone: e.target.value })}
-            onBlur={() => { const d = v.phone.replace(/\D/g, ""); if (d.length === 11) set({ phone: showPhone(d.replace(/^8/, "7")) }); }} />
+          <input {...p} type="tel" inputMode="tel" autoComplete="tel" placeholder="+7 (___) ___-__-__" maxLength={18} value={v.phone}
+            onFocus={() => { if (!v.phone) set({ phone: "+7 " }); }}
+            onBlur={() => { if (v.phone.replace(/\D/g, "") === "7") set({ phone: "" }); }}
+            onChange={(e) => set({ phone: maskPhone(e.target.value, v.phone) })} />
         ))}
         {field("budget", t.budget, (p) => <input {...p} maxLength={80} placeholder={t.budgetHint} value={v.budget} onChange={(e) => set({ budget: e.target.value })} />, true)}
       </div>
