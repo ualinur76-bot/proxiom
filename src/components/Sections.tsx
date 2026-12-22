@@ -38,7 +38,7 @@ export function WorkSection({ v, page }: P) {
         <div className="work-grid">
           {projects.map((p, i) => (
             <article key={p.slug} className="work-item">
-              <PageShot href={p.href} label={`${p.title}. ${t.work.details}`} src={p.image} w={p.w} h={p.h} alt={`${p.type}: ${p.title}`} sizes="(min-width: 900px) 55vw, 94vw" preload={i < 1} />
+              <PageShot href={p.href} label={`${p.title}. ${t.work.details}`} src={p.thumb} w={p.tw} h={p.th} alt={`${p.type}: ${p.title}`} sizes="(min-width: 900px) 55vw, 94vw" preload={i < 1} />
               <div className="work-info">
                 <h3><Link href={p.href}>{p.title}</Link></h3>
                 <p className="work-type">{p.type}</p>
@@ -151,6 +151,8 @@ export function FaqSection({ v, page }: P) {
   if (!faq.length) return null;
   return (
     <section className="section faq" id="faq">
+      {/* Google wants one marked-up copy of the questions: the page of its own */}
+      {page && <script type="application/ld+json" dangerouslySetInnerHTML={ld({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.title, acceptedAnswer: { "@type": "Answer", text: f.body } })) })} />}
       <div className="wrap faq-in">
         <div><Title page={page}>{t.faq.title}</Title>{!page && <More href={`/${locale}/faq`}>{t.pages.faqMore}</More>}</div>
         <div>{faq.map((f) => <details key={f.id} name="faq"><summary>{f.title}<Icon name="plus" /></summary><p>{f.body}</p></details>)}</div>

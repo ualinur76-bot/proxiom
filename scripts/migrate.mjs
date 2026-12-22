@@ -21,7 +21,7 @@ try {
   // Move the bundled screenshots to Vercel Blob as soon as the store is connected
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     const { put } = await import("@vercel/blob");
-    for (const column of ["image_url", "cover_url"]) {
+    for (const column of ["image_url", "cover_url", "thumb_url"]) {
       for (const p of await sql`select id, ${sql(column)} as path from projects where ${sql(column)} like '/portfolio/%'`) {
         const file = await readFile(new URL(`public${p.path}`, root));
         const blob = await put(p.path.slice(1), file, { access: "public", addRandomSuffix: true, contentType: "image/webp" });

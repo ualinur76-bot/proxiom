@@ -8,6 +8,10 @@ const config: NextConfig = {
     qualities: [75, 85],
     remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
   },
+  // Search Console "HTML file" verification, see src/app/api/google-verify
+  async rewrites() {
+    return [{ source: "/:file(google[a-z0-9]+\\.html)", destination: "/api/google-verify/:file" }];
+  },
   async headers() {
     return [
       {

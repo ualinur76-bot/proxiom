@@ -10,9 +10,25 @@ import { HttpError } from "./security";
 export type Mail = { kind: string; to: string; subject: string; html: string; text: string; orderId?: string | null; secret?: boolean };
 
 const env = process.env;
+/** SMTP, for example Gmail with an app password: smtp.gmail.com, port 465. */
+export const smtpReady = () => Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+const smtpFrom = () => (env.MAIL_FROM || env.SMTP_USER || "").replace(/^.*<([^>]+)>.*$/, "$1").trim();
+
 export async function emailProvider() {
   if (await gmailCreds().catch(() => null)) return "gmail" as const;
+  if (smtpReady()) return "smtp" as const;
   return env.RESEND_API_KEY && env.RESEND_FROM ? ("resend" as const) : null;
+}
+
+async function viaSmtp(mail: Mail, fromName: string) {
+  const { createTransport } = await import("nodemailer");
+  const port = Number(env.SMTP_PORT) || 465;
+  const transport = createTransport({
+    host: env.SMTP_HOST!.trim(), port, secure: port === 465, requireTLS: port === 587,
+    auth: { user: env.SMTP_USER!.trim(), pass: env.SMTP_PASS!.replace(/\s+/g, "") }, // Google shows app passwords in groups of 4
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
+  });
+  await transport.sendMail({ from: { name: clean(fromName).replace(/[<>"]/g, ""), address: smtpFrom() }, to: clean(mail.to), subject: clean(mail.subject), text: mail.text, html: mail.html });
 }
 
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ").trim(); // no header injection
@@ -55,13 +71,18 @@ async function viaResend(mail: Mail, fromName: string) {
 
 /** Sends and records the result. Never throws: a mail failure must not lose an order. */
 export async function sendMail(mail: Mail): Promise<boolean> {
+  return !(await trySend(mail));
+}
+
+/** The same, returning the error text or null. */
+async function trySend(mail: Mail): Promise<string | null> {
   let error: string | null = null;
   try {
     const provider = await emailProvider();
     if (!mail.to) throw new Error("Recipient is not set in Settings");
     if (!provider) throw new Error("Email is not connected: press Connect Gmail in Settings");
     const { brand } = await getSettings();
-    await (provider === "gmail" ? viaGmail : viaResend)(mail, brand.teamName);
+    await ({ gmail: viaGmail, smtp: viaSmtp, resend: viaResend }[provider])(mail, brand.teamName);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
@@ -72,8 +93,14 @@ export async function sendMail(mail: Mail): Promise<boolean> {
     await notify("email_failed", { kind: mail.kind, to: mail.to, error }, mail.orderId ?? null);
     await logEvent("system", "email_failed", { kind: mail.kind, error });
   }
-  return !error;
+  return error;
 }
+
+/** Why a letter failed, as an error code the panel can explain. */
+const reason = (e: string) =>
+  /535|534|Invalid login|Username and Password not accepted|EAUTH|invalid_grant|unauthorized/i.test(e) ? "mail_auth"
+  : /ETIMEDOUT|ECONNREFUSED|ENOTFOUND|ESOCKET|ECONNECTION|timeout/i.test(e) ? "mail_connect"
+  : "email_unavailable";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -105,6 +132,6 @@ export const adminUrl = (path: string) => `${siteUrl()}/admin/${path}`;
 
 export async function sendLoginCode(to: string, code: string) {
   const t = (await import("@/i18n")).rawDict[(await getSettings()).mail.locale].mail;
-  const sent = await sendMail({ kind: "login_code", to, subject: t.codeTitle, secret: true, ...(await renderMail({ title: t.codeTitle, intro: t.codeLead, code })) });
-  if (!sent) throw new HttpError(503, "email_unavailable");
+  const error = await trySend({ kind: "login_code", to, subject: t.codeTitle, secret: true, ...(await renderMail({ title: t.codeTitle, intro: t.codeLead, code })) });
+  if (error) throw new HttpError(503, reason(error));
 }

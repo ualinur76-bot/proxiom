@@ -1,10 +1,10 @@
 // Shared by scripts/migrate.mjs (build) and src/lib/db.ts (first request of a new version).
 // Safe to run many times: content edited in the panel is never overwritten
-import { hashPassword } from "./password.mjs";
+import { hashPassword, verifyPassword } from "./password.mjs";
 import { schema } from "./schema.mjs";
 import * as seed from "./seed-data.mjs";
 
-export const VERSION = 3;
+export const VERSION = 5;
 
 /** @param {import("postgres").Sql} sql */
 export async function migrate(sql, { log = console.log, resetAdmin = false } = {}) {
@@ -42,18 +42,37 @@ export async function migrate(sql, { log = console.log, resetAdmin = false } = {
       await tx`update content_items set i18n = ${tx.json(faq.i18n)} where kind = 'faq' and i18n->'ru'->>'body' = 'Нет. Заявка и чат работают по личной ссылке, пароль не нужен'`;
       log("[migrate] data updated to version 2");
     }
+    if (from < 5) {
+      // light thumbnails of the bundled screenshots, only where the picture is still the bundled one
+      for (const p of seed.projects) {
+        await tx`update projects set thumb_url = ${p.thumb_url}
+                 where slug = ${p.slug} and thumb_url = '' and (image_url like ${`/portfolio/${p.slug}-page%`} or image_url like ${`%/portfolio/${p.slug}-page%`})`;
+      }
+      log("[migrate] data updated to version 5");
+    }
     await tx`insert into meta (key, value) values ('version', ${String(VERSION)}) on conflict (key) do update set value = excluded.value`;
 
+    // ADMIN_EMAIL and ADMIN_PASSWORD in Vercel are the source of truth: when either changes,
+    // the next deploy applies them. A password changed in the panel stays until the env changes
     const [{ n }] = await tx`select count(*)::int n from admins`;
-    if (n === 0 || resetAdmin) {
-      const password = process.env.ADMIN_PASSWORD || "";
-      if (!adminEmail || password.length < 12) {
-        log("[migrate] no administrator yet: set ADMIN_EMAIL and ADMIN_PASSWORD (12+ characters)");
-      } else {
-        await tx`insert into admins (email, password_hash) values (${adminEmail}, ${await hashPassword(password)})
+    const password = process.env.ADMIN_PASSWORD || "";
+    if (!adminEmail || password.length < 8) {
+      if (n === 0) log("[migrate] no administrator yet: set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) and redeploy");
+    } else {
+      const pair = `${adminEmail}\n${password}`;
+      const [mark] = await tx`select value from meta where key = 'admin_env'`;
+      if (n === 0 || resetAdmin || !mark || !(await verifyPassword(pair, mark.value))) {
+        const hash = await hashPassword(password);
+        const [same] = await tx`select id from admins where email = ${adminEmail}`;
+        const admins = await tx`select id from admins order by created_at`;
+        if (!same && admins.length === 1) await tx`update admins set email = ${adminEmail} where id = ${admins[0].id}`; // email changed in Vercel
+        await tx`insert into admins (email, password_hash) values (${adminEmail}, ${hash})
                  on conflict (email) do update set password_hash = excluded.password_hash`;
         await tx`delete from sessions where admin_id in (select id from admins where email = ${adminEmail})`;
-        log("[migrate] administrator is ready");
+        await tx`insert into meta (key, value) values ('admin_env', ${await hashPassword(pair)}) on conflict (key) do update set value = excluded.value`;
+        const [st] = await tx`select value from settings where key = 'mail'`;
+        if (st && !st.value.notifyTo) await tx`update settings set value = jsonb_set(value, '{notifyTo}', ${tx.json(adminEmail)}) where key = 'mail'`;
+        log("[migrate] administrator is ready: " + adminEmail);
       }
     }
   });

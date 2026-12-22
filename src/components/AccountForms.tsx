@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import type { Dict } from "@/i18n";
 import { api, ApiError } from "@/lib/client";
 import { fill, type Locale } from "@/lib/locale";
+import { accountChanged } from "@/components/Nav";
 
 type Props = { t: Dict["account"]; errors: Dict["errors"]; locale: Locale };
 const reason = (errors: Dict["errors"], e: unknown) => (errors as Record<string, string>)[e instanceof ApiError ? e.code : "network"] ?? errors.server;
@@ -29,6 +30,7 @@ function EmailCode({ t, errors, start, button, lead, onDone, news }: Props & { s
         setStage("code");
       } else {
         await api("/api/account/verify", { code });
+        accountChanged();
         onDone(email.trim());
       }
     } catch (err) {
@@ -89,7 +91,7 @@ export function AccountControls({ t, news }: { t: Dict["account"]; news: boolean
   return (
     <div className="account-controls">
       <label className="check"><input type="checkbox" checked={on} onChange={async (e) => { const v = e.target.checked; setOn(v); try { await api("/api/account/news", { news: v }); } catch { setOn(!v); } }} /><span>{t.newsToggle}</span></label>
-      <button type="button" className="text-btn" onClick={async () => { await api("/api/account/logout", {}); router.refresh(); }}>{t.logout}</button>
+      <button type="button" className="text-btn" onClick={async () => { await api("/api/account/logout", {}); accountChanged(); router.refresh(); }}>{t.logout}</button>
     </div>
   );
 }

@@ -19,7 +19,7 @@ const sides = [["promo", "top"], ["catalog", "right"], ["business-card", "bottom
 
 export default async function Home({ params }: Props) {
   const v = await siteView((await params).locale);
-  const { t, locale, services, projects, faq, settings } = v;
+  const { t, locale, services, projects, settings } = v;
   const team = settings.brand.teamName;
   const title = tidy(fill(settings.brand.heroTitle[locale] || settings.brand.heroTitle.ru, { price: v.minPrice }));
   const lead = tidy(settings.brand.heroLead[locale] || settings.brand.heroLead.ru);
@@ -28,16 +28,14 @@ export default async function Home({ params }: Props) {
     return { side, type: s?.title ?? p?.title ?? "", href: p?.href ?? `/${locale}/services/${slug}`, image: p?.cover, alt: p && `${p.type}: ${p.title}` };
   });
   const org = {
-    "@context": "https://schema.org", "@type": "ProfessionalService", "@id": `${siteUrl()}/#business`, name: team, parentOrganization: { "@id": `${siteUrl()}/#organization` }, inLanguage: locale, url: `${siteUrl()}/${locale}`, image: `${siteUrl()}/og-${locale}.png`,
+    "@context": "https://schema.org", "@type": "ProfessionalService", "@id": `${siteUrl()}/#business`, name: team, areaServed: ["KZ", "RU"], parentOrganization: { "@id": `${siteUrl()}/#organization` }, inLanguage: locale, url: `${siteUrl()}/${locale}`, image: `${siteUrl()}/og-${locale}.png`,
     ...(v.socials.length && { sameAs: v.socials.map((s) => s.url) }),
     makesOffer: services.map((s) => ({ "@type": "Offer", priceSpecification: { "@type": "PriceSpecification", minPrice: s.priceKzt, priceCurrency: "KZT" }, itemOffered: { "@type": "Service", name: s.title, description: s.short } })),
   };
-  const faqLd = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.title, acceptedAnswer: { "@type": "Answer", text: f.body } })) };
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={ld(org)} />
-      {faq.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={ld(faqLd)} />}
 
       <section className="hero">
         <div className="hero-text">

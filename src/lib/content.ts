@@ -9,7 +9,7 @@ export type Service = { id: string; slug: string; i18n: I18n<ServiceText>; price
 export type ProjectText = { title: string; description: string };
 export type Project = {
   id: string; slug: string; service_slug: string; i18n: I18n<ProjectText>;
-  image_url: string; cover_url: string; image_w: number; image_h: number; tech: string[]; url: string; sort: number; published: boolean;
+  image_url: string; cover_url: string; thumb_url: string; image_w: number; image_h: number; tech: string[]; url: string; sort: number; published: boolean;
 };
 export type Item = { id: string; kind: "faq" | "advantage"; i18n: I18n<{ title: string; body: string }>; sort: number; published: boolean };
 export type Social = { id: string; label: string; icon: string; url: string; sort: number; published: boolean };

@@ -5,7 +5,10 @@ import { db } from "./db";
 // "Connect Gmail" button stores the mailbox's refresh token in the database
 const env = process.env;
 export const SCOPE = "openid email https://www.googleapis.com/auth/gmail.send";
-export const gmailClient = () => (env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET ? { id: env.GMAIL_CLIENT_ID, secret: env.GMAIL_CLIENT_SECRET } : null);
+// GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET work too: the same OAuth client under another name
+const clientId = () => (env.GMAIL_CLIENT_ID || env.GOOGLE_CLIENT_ID || "").trim();
+const clientSecret = () => (env.GMAIL_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET || "").trim();
+export const gmailClient = () => (clientId() && clientSecret() ? { id: clientId(), secret: clientSecret() } : null);
 export const redirectUri = (origin: string) => `${origin}/api/gmail/callback`;
 
 export type GmailCreds = { id: string; secret: string; refresh: string; sender: string };
@@ -54,5 +57,6 @@ export async function saveGmail(c: { refresh: string; sender: string }) {
 
 export async function gmailStatus() {
   const creds = await gmailCreds().catch(() => null);
-  return { client: Boolean(gmailClient()), sender: creds?.sender ?? "", fromEnv: Boolean(env.GMAIL_REFRESH_TOKEN && env.GMAIL_SENDER) };
+  const smtp = env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS ? (env.MAIL_FROM || env.SMTP_USER).replace(/^.*<([^>]+)>.*$/, "$1").trim() : "";
+  return { client: Boolean(gmailClient()), sender: creds?.sender ?? "", fromEnv: Boolean(env.GMAIL_REFRESH_TOKEN && env.GMAIL_SENDER), smtp };
 }

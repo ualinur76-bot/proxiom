@@ -24,7 +24,8 @@ export async function siteView(raw: string) {
   const typeName = (slug: string) => services.find((s) => s.slug === slug)?.title ?? "";
   const project = (p: Project) => ({
     slug: p.slug, ...tidyDeep(pick(p.i18n, locale)), service: p.service_slug, type: typeName(p.service_slug),
-    image: p.image_url, cover: p.cover_url || p.image_url, w: p.image_w, h: p.image_h, tech: p.tech, url: isPublicDemo(p.url) ? p.url : null, href: `/${locale}/work/${p.slug}`,
+    image: p.image_url, cover: p.cover_url || p.image_url, w: p.image_w, h: p.image_h,
+    thumb: p.thumb_url || p.image_url, tw: p.thumb_url ? 1100 : p.image_w, th: p.thumb_url ? 688 : p.image_h, tech: p.tech, url: isPublicDemo(p.url) ? p.url : null, href: `/${locale}/work/${p.slug}`,
   });
   const min = site.services.length ? Math.min(...site.services.map((s) => s.price_kzt)) : 0;
   return {

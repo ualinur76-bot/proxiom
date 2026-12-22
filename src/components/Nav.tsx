@@ -83,10 +83,21 @@ export function HomeLink({ href, className, children }: { href: string; classNam
 }
 
 /** Sign up and sign in for guests, "Account" once signed in. The page is static, so the cookie is read here. */
+/** Tells the header that the visitor signed in or out on this page. */
+export const accountChanged = () => window.dispatchEvent(new Event("px-account"));
+
 export function AccountNav({ locale, labels, variant = "header", onNavigate }: { locale: string; labels: { register: string; login: string; account: string }; variant?: "header" | "menu"; onNavigate?: () => void }) {
   const path = usePathname();
   const [signed, setSigned] = useState<boolean | null>(null);
-  useEffect(() => { setSigned(/(?:^|; )px_in=1/.test(document.cookie)); }, [path]);
+  useEffect(() => {
+    const read = () => setSigned(/(?:^|; )px_in=1/.test(document.cookie));
+    read();
+    // sign-in and sign-out happen without changing the address; another tab may change it too
+    window.addEventListener("px-account", read);
+    window.addEventListener("focus", read);
+    window.addEventListener("pageshow", read);
+    return () => { window.removeEventListener("px-account", read); window.removeEventListener("focus", read); window.removeEventListener("pageshow", read); };
+  }, [path]);
   const base = `/${locale}/account`;
   const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6" /></svg>;
   if (variant === "menu") return signed
@@ -95,10 +106,10 @@ export function AccountNav({ locale, labels, variant = "header", onNavigate }: {
   return (
     <div className="account-nav" data-ready={signed !== null || undefined}>
       {signed
-        ? <Link className="account-link" href={base} prefetch={false}>{icon}<span>{labels.account}</span></Link>
+        ? <Link className="account-link" href={base} prefetch={false} aria-label={labels.account}>{icon}<span>{labels.account}</span></Link>
         : <>
             <Link className="account-link guest-only" href={`${base}?mode=register`} prefetch={false}>{labels.register}</Link>
-            <Link className="account-link login" href={base} prefetch={false}>{icon}<span>{labels.login}</span></Link>
+            <Link className="account-link login" href={base} prefetch={false} aria-label={labels.login}>{icon}<span>{labels.login}</span></Link>
           </>}
     </div>
   );

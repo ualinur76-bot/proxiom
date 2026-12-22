@@ -3,7 +3,7 @@ import type { Dict } from "./ru";
 export const en: Dict = {
   meta: {
     title: "Websites for business",
-    description: "PROXIOM: landing pages, business card sites, catalogues and promo sites from {price}. Prices in tenge and roubles, our work and requests without registration",
+    description: "PROXIOM: landing pages, business card sites, catalogues and promo sites from {price}. Prices in tenge and roubles, examples of our work and an online request",
   },
   nav: { register: "Sign up", login: "Sign in", account: "Account", work: "Work", services: "Services and prices", process: "How we work", reviews: "Reviews", faq: "Questions", contacts: "Contacts", menu: "Menu", close: "Close", skip: "Skip to content", language: "Language" },
   hero: { order: "Order a website", work: "Our work", badge: "no registration", facets: "Four types of sites shown on our own projects" },
@@ -73,6 +73,7 @@ export const en: Dict = {
   footer: { privacy: "Privacy policy", consent: "Data processing consent", rights: "All rights reserved" },
   status: { new: "New", in_progress: "In progress", waiting: "Waiting for reply", agreement: "Agreement", done: "Completed", cancelled: "Cancelled" },
   errors: {
+    email_unavailable: "We cannot send the code email right now. Message us on WhatsApp or Telegram, or send a request without signing up",
     code_wrong: "The code does not match. Check the digits", code_expired: "The code expired or attempts ran out. Request a new one", 
     validation: "Check the highlighted fields", rate_limited: "Too many attempts. Wait a little and try again", server: "It was not sent. Try again in a minute", network: "No connection. Check your internet",
     name: "Enter a name, at least 2 letters", phone: "Enter the number with its code, for example +7 700 000 00 00", email: "Check the email address", description: "Describe the project, at least 10 characters", consent: "We need your consent to reply", rating: "Choose a rating", body: "Write at least 10 characters", serviceSlug: "Choose a type of site",

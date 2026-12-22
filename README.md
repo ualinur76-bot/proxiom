@@ -27,14 +27,16 @@ Next.js (App Router), TypeScript, PostgreSQL, Vercel Blob, Gmail API. Работ
 | `DATABASE_URL` | да | Строка PostgreSQL с пулером. Подойдёт и `POSTGRES_URL` |
 | `AUTH_SECRET` | нет | Случайная строка от 32 символов: `openssl rand -base64 48`. Если не задана, сайт сам создаст секрет и сохранит его в базе. При замене старые ссылки на чаты перестанут работать |
 | `ADMIN_EMAIL` | да | Email администратора, сюда приходит код входа |
-| `ADMIN_PASSWORD` | для первой сборки | От 12 символов. Хранится в базе только в виде хеша |
+| `ADMIN_PASSWORD` | да | От 8 символов (лучше 12+). Хранится в базе только в виде хеша. Если поменять `ADMIN_EMAIL` или `ADMIN_PASSWORD` в Vercel и сделать Redeploy, вход в панель переключится на новые данные |
 | `BLOB_READ_WRITE_TOKEN` | да | Добавляет Vercel при подключении Blob |
 | `NEXT_PUBLIC_SITE_URL` | да | Адрес сайта для ссылок в письмах и SEO, например `https://proxiom.kz` |
-| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | вариант 1 | Gmail API. Сам ящик подключается кнопкой в панели |
-| `RESEND_API_KEY`, `RESEND_FROM` | вариант 2 | Отправка через Resend, нужен подтверждённый домен |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | вариант 1 | Gmail API. Сам ящик подключается кнопкой в панели. Названия `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` тоже подходят |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | вариант 2 | Почта по SMTP. Для Gmail: `smtp.gmail.com`, порт `465`, `SMTP_USER` и `MAIL_FROM` это ваш Gmail, `SMTP_PASS` это пароль приложения из https://myaccount.google.com/apppasswords (нужна двухэтапная проверка). Обычный пароль Gmail не подойдёт |
+| `RESEND_API_KEY`, `RESEND_FROM` | вариант 3 | Отправка через Resend, нужен подтверждённый домен |
 | `GOOGLE_SITE_VERIFICATION` | нет | Код из Google Search Console (способ «HTML-тег», только значение `content`) |
+| `GOOGLE_SITE_VERIFICATION_FILE` | нет | Имя файла из Search Console для способа «HTML-файл», например `google1a2b3c4d.html` |
 
-Заполните один почтовый вариант. Если заданы оба, используется Gmail.
+Достаточно одного почтового варианта. Если подключён Gmail кнопкой в панели, письма идут через него, иначе через SMTP, иначе через Resend.
 
 ### Подключение Gmail
 
@@ -53,14 +55,22 @@ Next.js (App Router), TypeScript, PostgreSQL, Vercel Blob, Gmail API. Работ
 
 Google покажет «Приложение не проверено»: нажмите «Дополнительно» и «Перейти». Для вашего собственного ящика проверка Google не нужна.
 
-### Google Search Console и поиск по «Proxiom»
+### Google Search Console и индексация
 
-1. Откройте https://search.google.com/search-console и добавьте ресурс «Префикс URL»: `https://proxiom.vercel.app/`.
-2. Выберите проверку «HTML-тег», скопируйте значение `content` в `GOOGLE_SITE_VERIFICATION` в Vercel, сделайте Redeploy и нажмите «Подтвердить».
-3. В разделе «Файлы Sitemap» отправьте `https://proxiom.vercel.app/sitemap.xml`.
-4. В «Проверке URL» запросите индексирование `/ru`, `/kk`, `/en` и страниц разделов.
+Сайт уже готов: `sitemap.xml` собирается автоматически из всех публичных страниц на трёх языках (с hreflang), `robots.txt` закрывает панель, API, чаты заявок и личный кабинет и указывает на карту сайта. У каждой страницы свои title, description, canonical, Open Graph и Twitter Card, есть разметка Schema.org: Organization, WebSite, ProfessionalService, Service, CreativeWork, FAQPage, BreadcrumbList.
 
-Что уже есть на сайте: у каждой страницы свой title и description на трёх языках, `lang`, canonical и hreflang (ru, kk, en, x-default), разметка Schema.org Organization и WebSite с официальным названием PROXIOM, SiteNavigationElement и хлебные крошки. Разделы открываются по своим адресам: `/ru/services`, `/ru/work`, `/ru/about`, `/ru/reviews`, `/ru/faq`, `/ru/contacts` (и то же для `/kk`, `/en`), ссылки на них стоят в подвале. Дополнительные ссылки под сайтом в выдаче Google показывает сам и только когда сочтёт полезным, обычно через несколько недель после индексации. Гарантировать их нельзя.
+Подтверждение владения. Для адреса `proxiom.vercel.app` подходит только ресурс «Префикс URL»: DNS-записи поддомена Vercel вы менять не можете, поэтому способ «Домен» (DNS) возможен только после подключения своего домена. Варианты:
+
+- **HTML-тег (проще всего).** Search Console, «Добавить ресурс», «Префикс URL», `https://proxiom.vercel.app/`, способ «HTML-тег». Скопируйте значение `content` и добавьте его в Vercel как `GOOGLE_SITE_VERIFICATION`, сделайте Redeploy и нажмите «Подтвердить».
+- **HTML-файл.** Google даёт файл вида `google1a2b3c4d.html`. Не загружайте его, а впишите его имя в `GOOGLE_SITE_VERIFICATION_FILE` (например `google1a2b3c4d.html`), сделайте Redeploy. Сайт сам отдаст файл по адресу `https://proxiom.vercel.app/google1a2b3c4d.html`.
+- **DNS.** Только для своего домена: добавьте TXT-запись от Google у регистратора домена.
+
+После подтверждения:
+1. «Файлы Sitemap»: впишите `sitemap.xml` и нажмите «Отправить».
+2. «Проверка URL»: вставьте `https://proxiom.vercel.app/ru`, затем «Запросить индексирование». Повторите для `/kk`, `/en` и важных разделов.
+3. Через несколько дней смотрите отчёт «Индексирование страниц». Проверка в поиске: `site:proxiom.vercel.app`.
+
+Сроки и позиции решает Google, ускорить индексацию сверх этих шагов нельзя. Дополнительные ссылки под сайтом Google показывает сам. Когда появится свой домен, поменяйте `NEXT_PUBLIC_SITE_URL` и добавьте домен в Search Console отдельно.
 
 ### Production, Preview и Development
 

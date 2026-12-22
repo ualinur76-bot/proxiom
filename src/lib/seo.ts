@@ -38,6 +38,7 @@ export function pageMeta(o: { locale: Locale; path: string; title: string; descr
       locale: ogLocale[o.locale], alternateLocale: locales.filter((l) => l !== o.locale).map((l) => ogLocale[l]),
       images: [{ url: `/og-${o.locale}.png`, width: 1200, height: 630, alt: o.brand }],
     },
+    twitter: { card: "summary_large_image", title: o.absolute ? o.title : `${o.title} | ${o.brand}`, description: o.description, images: [`/og-${o.locale}.png`] },
   };
 }
 

@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Zoom } from "@/components/Interactive";
 import { OrderButton } from "@/components/Order";
-import { pageMeta } from "@/lib/seo";
+import { ld, pageMeta } from "@/lib/seo";
+import { siteUrl } from "@/lib/demo";
 import { siteView } from "@/lib/site-view";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -30,6 +31,11 @@ export default async function ProjectPage(props: Props) {
   const { t, locale } = v;
   return (
     <div className="wrap inner">
+      <script type="application/ld+json" dangerouslySetInnerHTML={ld({
+        "@context": "https://schema.org", "@type": "CreativeWork", name: p.title, description: p.description, genre: p.type, inLanguage: locale,
+        url: `${siteUrl()}/${locale}/work/${p.slug}`, image: p.image.startsWith("http") ? p.image : siteUrl() + p.image, creator: { "@id": `${siteUrl()}/#organization` },
+        ...(p.url && { sameAs: p.url }),
+      })} />
       <Crumbs v={v} plain trail={[{ name: t.pages.work.nav, path: "/work" }, { name: p.title, path: `/work/${p.slug}` }]} />
       <Link className="back" href={`/${locale}/work`}><Icon name="back" />{t.work.back}</Link>
       <h1>{p.title}</h1>

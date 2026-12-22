@@ -42,7 +42,7 @@ export function PaymentNote() {
 
 function GmailBox() {
   const { t, toast, fail } = useAdmin();
-  const { data } = useLoad<All & { gmail: { client: boolean; sender: string; fromEnv: boolean } }>("/api/admin/settings");
+  const { data } = useLoad<All & { gmail: { client: boolean; sender: string; fromEnv: boolean; smtp: string } }>("/api/admin/settings");
   useEffect(() => {
     const g = new URLSearchParams(location.search).get("gmail");
     if (!g) return;
@@ -54,8 +54,9 @@ function GmailBox() {
   return (
     <section className="box settings">
       <h2>{t.gmailTitle}</h2>
-      <p className={g.sender ? "" : "muted"}>{g.sender ? fill(t.gmailOn, { email: g.sender }) : g.client ? t.gmailOff : t.gmailNoClient}</p>
+      <p className={g.sender ? "" : "muted"}>{g.sender ? fill(t.gmailOn, { email: g.sender }) : g.client ? t.gmailOff : g.smtp ? "" : t.gmailNoClient}</p>
       {g.fromEnv && <p className="muted">{t.gmailEnv}</p>}
+      {g.smtp && <p className={g.sender ? "muted" : ""}>{fill(g.sender ? t.smtpSpare : t.smtpOn, { email: g.smtp })}</p>}
       {g.client && !g.fromEnv && <div className="row"><a className="b main" href="/api/gmail/start">{g.sender ? t.gmailReconnect : t.gmailConnect}</a></div>}
     </section>
   );

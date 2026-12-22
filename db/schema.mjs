@@ -62,6 +62,15 @@ create table if not exists projects (
 
 -- optional text-free frame for the first screen
 alter table projects add column if not exists cover_url text not null default '';
+-- light 16:10 picture of the top of the site for lists; empty means "use image_url"
+alter table projects add column if not exists thumb_url text not null default '';
+create or replace function projects_thumb_reset() returns trigger language plpgsql as $$
+begin
+  if new.image_url is distinct from old.image_url and new.thumb_url = old.thumb_url then new.thumb_url := ''; end if;
+  return new;
+end $$;
+drop trigger if exists projects_thumb_reset on projects;
+create trigger projects_thumb_reset before update on projects for each row execute function projects_thumb_reset();
 
 -- FAQ and advantages share one shape
 create table if not exists content_items (

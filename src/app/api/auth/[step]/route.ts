@@ -27,7 +27,15 @@ export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
     const provider = await emailProvider();
     const { code, remember } = await startChallenge(admin.id);
     await remember();
-    if (provider) return void (await sendLoginCode(admin.email, code));
+    if (provider) {
+      try {
+        return void (await sendLoginCode(admin.email, code));
+      } catch (e) {
+        // the mailbox in Vercel refused: the password is already confirmed, so offer the Gmail button if it is set up
+        if (provider !== "gmail" && gmailClient()) return { needGmail: true };
+        throw e;
+      }
+    }
     if (dev) return void console.log(`[dev] sign-in code: ${code}`); // only in `next dev`, never on Vercel
     // First start: the code has nowhere to go yet. The password is confirmed, so the admin may connect
     // their own Gmail (the callback accepts only the administrator's address) and get the code there

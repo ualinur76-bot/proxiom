@@ -138,7 +138,7 @@ export const services = [
 export const projects = [
   {
     slug: "start-academy", service_slug: "landing", sort: 1,
-    image_url: "/portfolio/start-academy-page.webp", image_w: 1265, image_h: 7466, cover_url: "/portfolio/start-academy-cover.webp", tech: ["HTML", "CSS", "JavaScript", "Vercel"],
+    image_url: "/portfolio/start-academy-page.webp", image_w: 1265, image_h: 7466, cover_url: "/portfolio/start-academy-cover.webp", thumb_url: "/portfolio/start-academy-top.webp", tech: ["HTML", "CSS", "JavaScript", "Vercel"],
     url: "https://test-mu-three-79.vercel.app/",
     i18n: {
       ru: { title: "Академия «Старт»", description: "Страница футбольной академии ведёт родителей к одному шагу: записать ребёнка на бесплатный отбор. Короткий тест подбирает группу по возрасту" },
@@ -148,7 +148,7 @@ export const projects = [
   },
   {
     slug: "chelka", service_slug: "business-card", sort: 2,
-    image_url: "/portfolio/chelka-page.webp", image_w: 1265, image_h: 6340, cover_url: "/portfolio/chelka-cover.webp", tech: ["Next.js", "React", "Vercel"],
+    image_url: "/portfolio/chelka-page.webp", image_w: 1265, image_h: 6340, cover_url: "/portfolio/chelka-cover.webp", thumb_url: "/portfolio/chelka-top.webp", tech: ["Next.js", "React", "Vercel"],
     url: "https://test2-gilt-six.vercel.app/",
     i18n: {
       ru: { title: "Парикмахерская «Чёлка»", description: "Услуги, цены, мастера и контакты салона в Кызылорде. Клиент сам выбирает мастера и свободное время" },
@@ -158,7 +158,7 @@ export const projects = [
   },
   {
     slug: "qamyr", service_slug: "catalog", sort: 3,
-    image_url: "/portfolio/qamyr-page.webp", image_w: 1265, image_h: 5677, cover_url: "/portfolio/qamyr-cover.webp", tech: ["Next.js", "React", "Vercel"],
+    image_url: "/portfolio/qamyr-page.webp", image_w: 1265, image_h: 5677, cover_url: "/portfolio/qamyr-cover.webp", thumb_url: "/portfolio/qamyr-top.webp", tech: ["Next.js", "React", "Vercel"],
     url: "https://test-3-silk-two.vercel.app/ru",
     i18n: {
       ru: { title: "Пиццерия Qamyr", description: "Меню с фото и ценами, комбо, конструктор своей пиццы и условия доставки по районам Алматы" },
@@ -168,7 +168,7 @@ export const projects = [
   },
   {
     slug: "nova-residence", service_slug: "promo", sort: 4,
-    image_url: "/portfolio/nova-residence-page.webp", image_w: 1265, image_h: 5624, cover_url: "/portfolio/nova-residence-cover.webp", tech: ["Next.js", "React", "Vercel"],
+    image_url: "/portfolio/nova-residence-page.webp", image_w: 1265, image_h: 5624, cover_url: "/portfolio/nova-residence-cover.webp", thumb_url: "/portfolio/nova-residence-top.webp", tech: ["Next.js", "React", "Vercel"],
     url: "https://test4-omega-ashy.vercel.app/",
     i18n: {
       ru: { title: "NOVA Residence", description: "Презентация жилого комплекса: фасады, галерея, этапы строительства и заявка на консультацию. Три языка" },

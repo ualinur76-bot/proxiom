@@ -50,4 +50,4 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/((?!api/|_next/|fonts/|portfolio/|.*\\.[a-z0-9]{2,5}$).*)"] };
+export const config = { matcher: ["/((?!api/|_next/|fonts/|portfolio/|.*\\.[a-z0-9]{2,12}$).*)"] };

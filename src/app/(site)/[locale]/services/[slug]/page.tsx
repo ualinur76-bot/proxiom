@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import { OrderButton } from "@/components/Order";
 import { PageShot } from "@/components/PageShot";
 import { Schematic } from "@/components/Schematic";
-import { pageMeta } from "@/lib/seo";
+import { ld, pageMeta } from "@/lib/seo";
+import { siteUrl } from "@/lib/demo";
 import { siteView } from "@/lib/site-view";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -31,6 +32,11 @@ export default async function ServicePage(p: Props) {
   const example = v.projects.find((x) => x.service === s.slug);
   return (
     <div className="wrap inner">
+      <script type="application/ld+json" dangerouslySetInnerHTML={ld({
+        "@context": "https://schema.org", "@type": "Service", name: s.title, description: s.description, serviceType: s.title, inLanguage: locale,
+        url: `${siteUrl()}/${locale}/services/${s.slug}`, provider: { "@id": `${siteUrl()}/#organization` }, areaServed: ["KZ", "RU"],
+        offers: { "@type": "Offer", url: `${siteUrl()}/${locale}/services/${s.slug}`, priceSpecification: { "@type": "PriceSpecification", minPrice: s.priceKzt, priceCurrency: "KZT" } },
+      })} />
       <Crumbs v={v} plain trail={[{ name: t.pages.services.nav, path: "/services" }, { name: s.title, path: `/services/${s.slug}` }]} />
       <div className="service-page">
         <div>
