@@ -6,7 +6,7 @@ import { Login } from "@/components/admin/Login";
 import { Shell } from "@/components/admin/Shell";
 import { adminDict } from "@/i18n/admin";
 import { rawDict } from "@/i18n";
-import { getAccount, isPanelEmail } from "@/lib/account";
+import { getAccount } from "@/lib/account";
 import { getAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/content";
 import { isLocale, type Locale } from "@/lib/locale";
@@ -22,7 +22,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const [admin, settings] = await Promise.all([getAdmin(), getSettings()]);
   // came from the account page: the Email is known, only the password is left
   const account = admin ? null : await getAccount();
-  const known = account && (await isPanelEmail(account.email)) ? account.email : "";
+  const known = account?.email ?? "";
   return (
     <html lang={locale}>
       <body>

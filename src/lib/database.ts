@@ -5,7 +5,7 @@ import { HttpError } from "./security";
 // Read-only view of the database for the panel. Secrets never leave the server:
 // sign-in codes, sessions and the generated key are not listed, password hashes are cut out
 const tables: Record<string, string[]> = {
-  orders: [], clients: [], accounts: [], messages: [], order_notes: [], reviews: [], newsletters: [],
+  orders: [], clients: [], accounts: ["password_hash", "google_sub"], messages: [], order_notes: [], reviews: [], newsletters: [],
   services: [], projects: [], content_items: [], socials: [], payment_methods: [], settings: [],
   notifications: [], events: [], email_log: ["html"], admins: ["password_hash"], rate_limits: ["key"],
 };

@@ -38,7 +38,10 @@ export function needArea(a: Admin, name: string) {
 const dummy = hashPassword(randomToken());
 
 export async function checkPassword(email: string, password: string): Promise<Admin | null> {
-  const [row] = await db()<(Admin & { password_hash: string | null })[]>`select id, email, password_hash, is_owner as owner, perms from admins where email = ${email}`;
+  // the owner's password comes from Vercel, a member signs in with the password of their own site account
+  const [row] = await db()<(Admin & { password_hash: string | null })[]>`
+    select a.id, a.email, case when a.is_owner then a.password_hash else c.password_hash end as password_hash, a.is_owner as owner, a.perms
+    from admins a left join accounts c on c.email = a.email where a.email = ${email}`;
   // an invited member without a password yet cannot sign in
   const ok = await verifyPassword(password, row?.password_hash ?? (await dummy));
   return row?.password_hash && ok ? { id: row.id, email: row.email, owner: row.owner, perms: row.perms } : null;
@@ -108,6 +111,8 @@ export async function logout() {
 export async function changePassword(admin: Admin, current: string, next: string) {
   if (!(await checkPassword(admin.email, current))) throw new HttpError(400, "password_wrong");
   const token = (await cookies()).get(SESSION)?.value ?? "";
-  await db()`update admins set password_hash = ${await hashPassword(next)} where id = ${admin.id}`;
+  const hash = await hashPassword(next);
+  if (admin.owner) await db()`update admins set password_hash = ${hash} where id = ${admin.id}`;
+  else await db()`update accounts set password_hash = ${hash} where email = ${admin.email}`;
   await db()`delete from sessions where admin_id = ${admin.id} and id <> ${sha256(token)}`;
 }

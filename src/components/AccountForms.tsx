@@ -29,8 +29,8 @@ function GoogleMark() {
   );
 }
 
-function GoogleButton({ t, locale, mode, news }: { t: T; locale: Locale; mode: "login" | "register"; news?: boolean }) {
-  const href = `/api/account/google?mode=${mode}&locale=${locale}${news ? "&news=1" : ""}`;
+function GoogleButton({ t, locale, mode }: { t: T; locale: Locale; mode: "login" | "register" }) {
+  const href = `/api/account/google?mode=${mode}&locale=${locale}`;
   return (
     <>
       {/* a plain link: the browser has to leave for Google */}
@@ -185,7 +185,7 @@ export function FinishPassword({ t, errors, locale, email, kind }: Props & { ema
     try {
       const { result } = await api<{ result: string }>("/api/account/finish", { password });
       accountChanged();
-      router.replace(`/${locale}/account?note=${result}`);
+      router.replace(`/${locale}/account${result === "reset" ? "?note=reset" : ""}`);
       router.refresh();
       return;
     } catch (err) { setError(err); }
@@ -210,28 +210,26 @@ function EmailField({ t, value, onChange, autoFocus }: { t: T; value: string; on
 }
 
 /** Error with a link to the other page, for "account exists" and "no account". */
-function ErrorLine({ t, locale, errors, error, email }: Props & { error: unknown; email: string }) {
-  if (!error) return <p className="form-error" role="alert" />;
+function ErrorLine({ t, locale, errors, error, email, problem }: Props & { error: unknown; email: string; problem?: string }) {
+  if (!error) return <p className="form-error" role="alert">{problem}</p>;
   const code = codeOf(error);
   const keep = () => { typedEmail = email.trim(); };
   return (
     <p className="form-error" role="alert">
       {reason(errors, error)}
-      {code === "account_exists" && <Link className="error-link" onClick={keep} href={`/${locale}/account`}>{t.existsLink}</Link>}
       {code === "account_missing" && <Link className="error-link" onClick={keep} href={`/${locale}/account?mode=register`}>{t.missingLink}</Link>}
     </p>
   );
 }
 
-export function AccountRegister(p: Props & { google: boolean }) {
+export function AccountRegister(p: Props & { google: boolean; problem?: string }) {
   const { t, locale } = p;
   const [email, setEmail] = useState(typedEmail);
-  const [news, setNews] = useState(true);
   const [stage, setStage] = useState<"email" | "code" | "password">("email");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [self, setSelf] = useState(false);
-  const start = async () => setSelf(Boolean((await api<{ self?: boolean }>("/api/account/register", { email: email.trim(), news, locale }))?.self));
+  const start = async () => setSelf(Boolean((await api<{ self?: boolean }>("/api/account/register", { email: email.trim(), locale }))?.self));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -245,18 +243,17 @@ export function AccountRegister(p: Props & { google: boolean }) {
   if (stage === "password") return <FinishPassword {...p} email={email.trim()} kind="signup" />;
   return (
     <div className="auth-box">
-      {p.google && <GoogleButton t={t} locale={locale} mode="register" news={news} />}
+      {p.google && <GoogleButton t={t} locale={locale} mode="register" />}
       <form className="email-code" onSubmit={submit} noValidate>
-        <EmailField t={t} value={email} onChange={setEmail} />
-        <label className="check"><input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} /><span>{t.news}</span></label>
-        <ErrorLine {...p} error={error} email={email} />
+        <EmailField t={t} value={email} onChange={(v) => { typedEmail = v.trim(); setEmail(v); }} />
         <button className="btn wide" disabled={busy}>{t.getCode}</button>
+        <ErrorLine {...p} error={error} email={email} />
       </form>
     </div>
   );
 }
 
-export function AccountLogin(p: Props & { google: boolean }) {
+export function AccountLogin(p: Props & { google: boolean; problem?: string }) {
   const { t, locale } = p;
   const router = useRouter();
   const [email, setEmail] = useState(typedEmail);
@@ -286,8 +283,8 @@ export function AccountLogin(p: Props & { google: boolean }) {
       <form className="email-code" onSubmit={submit} noValidate>
         <EmailField t={t} value={email} onChange={setEmail} />
         <PasswordField t={t} label={t.password} value={password} onChange={setPassword} autoComplete="current-password" />
-        <ErrorLine {...p} error={error} email={email} />
         <Link className="forgot-link" href={`/${locale}/account?mode=reset`} onClick={keep}>{t.forgot}</Link>
+        <ErrorLine {...p} error={error} email={email} />
         <button className="btn wide" disabled={busy}>{t.signIn}</button>
         <Link className="btn ghost wide" href={`/${locale}/account?mode=code`} onClick={keep}>{t.byCode}</Link>
       </form>
@@ -333,12 +330,11 @@ export function AccountByCode(p: Props & { purpose: "login" | "reset" }) {
 export function ConnectEmail({ token, ...p }: Props & { token: string }) {
   const { t, locale } = p;
   const [email, setEmail] = useState("");
-  const [news, setNews] = useState(true);
   const [stage, setStage] = useState<"email" | "code" | "password" | "done">("email");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [self, setSelf] = useState(false);
-  const start = async () => setSelf(Boolean((await api<{ self?: boolean }>("/api/account/register", { token, email: email.trim(), news, locale }))?.self));
+  const start = async () => setSelf(Boolean((await api<{ self?: boolean }>("/api/account/register", { token, email: email.trim(), locale }))?.self));
   if (stage === "done") return <div className="connect done" role="status"><p>{fill(t.done, { email: email.trim() })}</p></div>;
   return (
     <section className="connect">
@@ -355,7 +351,6 @@ export function ConnectEmail({ token, ...p }: Props & { token: string }) {
           }}>
             <p>{t.offerLead}</p>
             <EmailField t={t} value={email} onChange={setEmail} />
-            <label className="check"><input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} /><span>{t.news}</span></label>
             <ErrorLine {...p} error={error} email={email} />
             <button className="btn" disabled={busy}>{t.register}</button>
           </form>
@@ -365,7 +360,7 @@ export function ConnectEmail({ token, ...p }: Props & { token: string }) {
 }
 
 /** Password section of the account page: create one, or change it. */
-function PasswordPanel({ t, errors, locale, has }: Props & { has: boolean }) {
+export function PasswordPanel({ t, errors, locale, has }: Props & { has: boolean }) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -401,17 +396,20 @@ function PasswordPanel({ t, errors, locale, has }: Props & { has: boolean }) {
   );
 }
 
-export function AccountControls({ t, errors, locale, news, hasPassword, panel }: Props & { news: boolean; hasPassword: boolean; panel: boolean }) {
+/** Who is signed in, the way to the panel and out. The panel itself decides whom to let in. */
+export function AccountBar({ t, locale, email }: { t: T; locale: Locale; email: string }) {
   const router = useRouter();
-  const [on, setOn] = useState(news);
+  const [busy, setBusy] = useState(false);
   return (
-    <>
-      <div className="account-controls">
-        <label className="check"><input type="checkbox" checked={on} onChange={async (e) => { const v = e.target.checked; setOn(v); try { await api("/api/account/news", { news: v }); } catch { setOn(!v); } }} /><span>{t.newsToggle}</span></label>
-        <button type="button" className="text-btn" onClick={async () => { await api("/api/account/logout", {}); accountChanged(); router.replace(`/${locale}/account`); router.refresh(); }}>{t.logout}</button>
+    <div className="account-bar">
+      <p>{fill(t.signedAs, { email })}</p>
+      <div>
+        <a className="btn ghost small" href="/admin">{t.panelOpen}</a>
+        <button type="button" className="text-btn" disabled={busy} onClick={async () => {
+          setBusy(true);
+          try { await api("/api/account/logout", {}); typedEmail = ""; accountChanged(); router.replace(`/${locale}/account`); router.refresh(); } catch { setBusy(false); }
+        }}>{t.logout}</button>
       </div>
-      {/* the panel password is not changed from the site */}
-      {!panel && <PasswordPanel t={t} errors={errors} locale={locale} has={hasPassword} />}
-    </>
+    </div>
   );
 }

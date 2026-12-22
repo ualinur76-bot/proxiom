@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword } from "./password.mjs";
 import { schema } from "./schema.mjs";
 import * as seed from "./seed-data.mjs";
 
-export const VERSION = 8;
+export const VERSION = 9;
 
 /** @param {import("postgres").Sql} sql */
 export async function migrate(sql, { log = console.log, resetAdmin = false } = {}) {
@@ -78,6 +78,10 @@ export async function migrate(sql, { log = console.log, resetAdmin = false } = {
       }
       // the Vercel administrator is the owner; invited members keep only their ticked sections
       await tx`update admins set is_owner = (email = ${adminEmail}) where is_owner <> (email = ${adminEmail})`;
+      // a member has one password for the site and the panel, kept in the site account
+      await tx`insert into accounts (email, password_hash) select email, password_hash from admins where not is_owner and password_hash is not null
+               on conflict (email) do update set password_hash = coalesce(accounts.password_hash, excluded.password_hash)`;
+      await tx`update admins set password_hash = null where not is_owner and password_hash is not null`;
     }
   });
 }

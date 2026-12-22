@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { db } from "@/lib/db";
 import { finishPassword, getAccount, PASSWORD_MIN, passwordLogin, setPassword, signOut, startCode, verifyCode } from "@/lib/account";
 import { body, publicRoute } from "@/lib/http";
 import { locales } from "@/lib/locale";
 import { emailField } from "@/lib/order-form";
 import { clientIp, HttpError, orderIdFromToken, rateLimit } from "@/lib/security";
 
-const register = z.object({ token: z.string().max(100).optional(), email: emailField, news: z.boolean(), locale: z.enum(locales) });
+const register = z.object({ token: z.string().max(100).optional(), email: emailField, locale: z.enum(locales) });
 const login = z.object({ email: emailField, locale: z.enum(locales) });
 const password = z.string().min(PASSWORD_MIN).max(200);
 
@@ -19,7 +18,7 @@ export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
       if (r.token && !orderId) throw new HttpError(404, "not_found");
       await rateLimit(`acode-ip:${ip}`, 20, 3600);
       await rateLimit(`acode:${r.email}`, 6, 3600);
-      return await startCode({ email: r.email, purpose: "register", orderId: orderId ?? undefined, news: r.news, locale: r.locale });
+      return await startCode({ email: r.email, purpose: "register", orderId: orderId ?? undefined, locale: r.locale });
     }
     case "login":
     case "reset": {
@@ -50,13 +49,6 @@ export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
       const r = await body(req, z.object({ password, current: z.string().max(200).optional() }));
       await setPassword(a, r.password, r.current || undefined);
       return { saved: true };
-    }
-    case "news": {
-      const a = await getAccount();
-      if (!a) throw new HttpError(401, "unauthorized");
-      const { news } = await body(req, z.object({ news: z.boolean() }));
-      await db()`update accounts set news = ${news} where id = ${a.id}`;
-      return { news };
     }
     case "logout":
       return void (await signOut());

@@ -30,17 +30,17 @@ const dummy = hashPassword(randomToken()); // same time to answer for unknown em
  * with the same password, never register again, and their password cannot be changed from the site.
  */
 export async function isPanelEmail(email: string) {
-  const [row] = await db()`select 1 from admins where email = ${email} and password_hash is not null`;
+  const [row] = await db()`select 1 from admins a where a.email = ${email} and (a.is_owner or exists (select 1 from accounts c where c.email = a.email and c.password_hash is not null))`;
   return Boolean(row);
 }
-/** The site-side record of a panel member (orders, news), created quietly at the first sign-in. */
+/** The site-side record of the owner (orders, news), created quietly at the first sign-in. */
 async function panelAccount(email: string, locale: Locale) {
   const [row] = await db()<Account[]>`insert into accounts (email, locale, last_login_at) values (${email}, ${locale}, now())
     on conflict (email) do update set last_login_at = now() returning id, email, locale, news`;
   return { ...row, has_password: true };
 }
 
-type Start = { email: string; purpose: "register" | "login" | "reset"; orderId?: string; news?: boolean; locale: Locale };
+type Start = { email: string; purpose: "register" | "login" | "reset"; orderId?: string; locale: Locale };
 
 /**
  * Sends a 6-digit code. Registration refuses an Email that already has an account (except when a request is
@@ -56,7 +56,7 @@ export async function startCode(s: Start) {
   const token = randomToken(), code = sixDigits(), id = sha256(token);
   await sql`delete from account_challenges where expires_at < now() or (email = ${s.email} and purpose = ${s.purpose})`;
   await sql`insert into account_challenges (id, email, purpose, order_id, news, locale, code_hash, expires_at)
-            values (${id}, ${s.email}, ${s.purpose}, ${s.orderId ?? null}, ${s.news ?? false}, ${s.locale}, ${await hmac(`acode:${id}:${code}`)}, now() + interval '10 minutes')`;
+            values (${id}, ${s.email}, ${s.purpose}, ${s.orderId ?? null}, true, ${s.locale}, ${await hmac(`acode:${id}:${code}`)}, now() + interval '10 minutes')`;
   const t = rawDict[s.locale].mail;
   const sent = await sendMail({ kind: "account_code", to: s.email, subject: codeSubject(t.accountCodeSubject, code, (await getSettings()).brand.teamName), secret: true, ...(await renderMail({ title: t.accountCode, intro: t.accountCodeLead, code })) });
   if (!sent) throw new HttpError(503, "email_unavailable");
@@ -97,7 +97,7 @@ export async function verifyCode(code: string): Promise<Verified> {
     // connecting a request: the account appears at once, so the request is never left without it
     const [row] = await sql<(Account & { created: boolean })[]>`
       insert into accounts (email, locale, news, last_login_at) values (${c.email}, ${c.locale}, ${c.news}, now())
-      on conflict (email) do update set news = accounts.news or excluded.news, last_login_at = now()
+      on conflict (email) do update set last_login_at = now()
       returning id, email, locale, news, password_hash is not null as has_password, (xmax = 0) as created`;
     account = row;
     await linkOrder(account, c.order_id!, row.created);
@@ -168,7 +168,7 @@ export const PASSWORD_MIN = 8;
 export async function passwordLogin(email: string, password: string, locale: Locale) {
   const sql = db();
   const [a] = await sql<{ id: string; password_hash: string | null }[]>`select id, password_hash from accounts where email = ${email}`;
-  const [panel] = await sql<{ password_hash: string }[]>`select password_hash from admins where email = ${email} and password_hash is not null`;
+  const [panel] = await sql<{ password_hash: string }[]>`select password_hash from admins where email = ${email} and is_owner and password_hash is not null`;
   if (panel) {
     if (!(await verifyPassword(password, panel.password_hash))) throw new HttpError(401, "login_wrong");
     return openSession((await panelAccount(email, locale)).id);
@@ -194,21 +194,24 @@ export async function setPassword(account: Account, next: string, current?: stri
   await logEvent("client", "account_password", { email: account.email });
 }
 
-/** After Google confirmed the Email: signs in, or asks for a password first when there is no account yet. */
-export async function googleSignIn(g: { sub: string; email: string; locale: Locale; news?: boolean }): Promise<"in" | "password"> {
+/**
+ * After Google confirmed the Email. Sign-in works only with an existing account, sign-up only without one:
+ * a new visitor chooses a password first, and the account is created with it.
+ */
+export async function googleSignIn(g: { sub: string; email: string; locale: Locale; mode: "login" | "register" }): Promise<"in" | "password" | "exists" | "missing"> {
   const sql = db();
-  const [found] = await sql<{ id: string }[]>`update accounts set last_login_at = now() where google_sub = ${g.sub} returning id`;
-  const [same] = found ? [found] : await sql<{ id: string }[]>`
-    update accounts set google_sub = coalesce(google_sub, ${g.sub}), last_login_at = now() where email = ${g.email} returning id`;
-  if (same) { await openSession(same.id); return "in"; }
-  if (await isPanelEmail(g.email)) {
-    const a = await panelAccount(g.email, g.locale);
-    await sql`update accounts set google_sub = ${g.sub} where id = ${a.id}`;
-    await openSession(a.id);
-    return "in";
+  const [found] = await sql<{ id: string }[]>`select id from accounts where google_sub = ${g.sub} or email = ${g.email} order by (google_sub = ${g.sub}) desc nulls last limit 1`;
+  const owner = !found && (await isPanelEmail(g.email));
+  if (g.mode === "register") {
+    if (found || owner) return "exists";
+    await openGrant({ kind: "signup", email: g.email, google_sub: g.sub, news: true, locale: g.locale });
+    return "password";
   }
-  await openGrant({ kind: "signup", email: g.email, google_sub: g.sub, news: g.news ?? false, locale: g.locale });
-  return "password";
+  if (!found && !owner) return "missing";
+  const id = found?.id ?? (await panelAccount(g.email, g.locale)).id;
+  await sql`update accounts set google_sub = coalesce(google_sub, ${g.sub}), last_login_at = now() where id = ${id}`;
+  await openSession(id);
+  return "in";
 }
 
 /** Registration from the header, without a request yet. */
@@ -217,7 +220,7 @@ async function welcome(account: Account) {
   await logEvent("client", "account_created", { email: account.email });
   after(async () => {
     const t = rawDict[account.locale].mail;
-    await sendMail({ kind: "account_welcome", to: account.email, subject: t.welcome, ...(await renderMail({ title: t.welcome, intro: t.welcomeLead, button: { label: t.openAccount, url: `${siteUrl()}/${account.locale}/account` } })) });
+    await sendMail({ kind: "account_welcome", to: account.email, subject: t.welcome, ...(await renderMail({ title: t.welcome, intro: t.welcomeLead, button: { label: t.openAccount, url: `${siteUrl()}/${account.locale}/account` }, unsubscribe: { label: t.unsubscribe, url: `${siteUrl()}/api/unsubscribe?t=${await unsubscribeToken(account.id)}` } })) });
     const { mail } = await getSettings();
     const team = rawDict[mail.locale].mail, heading = fill(team.accountTeam, { email: account.email });
     await sendMail({ kind: "account_team", to: mail.notifyTo, subject: heading, ...(await renderMail({ title: heading, button: { label: team.openPanel, url: adminUrl("clients") } })) });
@@ -239,7 +242,7 @@ async function linkOrder(account: Account, orderId: string, created: boolean) {
     const title = created ? t.welcome : fill(t.linked, { number: order.number });
     await sendMail({
       kind: "account_welcome", to: account.email, subject: title, orderId: order.id,
-      ...(await renderMail({ title, intro: t.welcomeLead, rows: [[t.number, order.number]], button: { label: t.openChat, url: link }, footer: `${t.openAccount}: ${siteUrl()}/${account.locale}/account` })),
+      ...(await renderMail({ title, intro: t.welcomeLead, rows: [[t.number, order.number]], button: { label: t.openChat, url: link }, footer: `${t.openAccount}: ${siteUrl()}/${account.locale}/account`, unsubscribe: { label: t.unsubscribe, url: `${siteUrl()}/api/unsubscribe?t=${await unsubscribeToken(account.id)}` } })),
     });
     const { mail } = await getSettings();
     const team = rawDict[mail.locale].mail, heading = fill(team.accountTeam, { email: account.email });
