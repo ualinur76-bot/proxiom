@@ -9,7 +9,9 @@ import { accountChanged } from "@/components/Nav";
 
 type T = Dict["account"];
 type Props = { t: T; errors: Dict["errors"]; locale: Locale };
-type Verified = { email: string; created: boolean; hasPassword: boolean };
+type Verified = { email: string; next: "done" | "password"; hasPassword: boolean };
+// the Email typed on one of the sign-in pages follows the visitor to the next one (set in the browser only)
+let typedEmail = "";
 const MIN = 8;
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : "network");
@@ -146,7 +148,7 @@ function CodeStep({ t, errors, email, resend, onVerified, onBack, self }: Props 
   );
 }
 
-/** Create a password; with "Later" when the visitor came through Google and may skip it. */
+/** Create a password after a request was connected; "Later" skips it. */
 export function SetPassword({ t, errors, onDone, onSkip, title = true }: Omit<Props, "locale"> & { onDone: () => void; onSkip?: () => void; title?: boolean }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -170,29 +172,60 @@ export function SetPassword({ t, errors, onDone, onSkip, title = true }: Omit<Pr
   );
 }
 
-function EmailField({ t, value, onChange }: { t: T; value: string; onChange: (v: string) => void }) {
+/** Last step of sign-up and of a forgotten password. The account appears only after this form. */
+export function FinishPassword({ t, errors, locale, email, kind }: Props & { email: string; kind: "signup" | "reset" }) {
+  const router = useRouter();
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (password.length < MIN) return setError(new ApiError(400, "password_short"));
+    setBusy(true); setError(null);
+    try {
+      const { result } = await api<{ result: string }>("/api/account/finish", { password });
+      accountChanged();
+      router.replace(`/${locale}/account?note=${result}`);
+      router.refresh();
+      return;
+    } catch (err) { setError(err); }
+    setBusy(false);
+  }
+  return (
+    <form className="email-code set-password" onSubmit={submit} noValidate>
+      <p>{fill(kind === "signup" ? t.signupLead : t.resetSet, { email })}</p>
+      {/* lets password managers save the pair */}
+      <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
+      <PasswordField t={t} label={kind === "signup" ? t.password : t.fresh} value={password} onChange={setPassword} autoComplete="new-password" autoFocus />
+      <ErrorLine t={t} errors={errors} locale={locale} error={error} email={email} />
+      {error != null && codeOf(error) === "step_expired" && <a className="error-link" href={`/${locale}/account?mode=${kind === "signup" ? "register" : "reset"}`}>{t.startAgain}</a>}
+      <button className="btn wide" disabled={busy}>{kind === "signup" ? t.create : t.saveNew}</button>
+    </form>
+  );
+}
+
+function EmailField({ t, value, onChange, autoFocus }: { t: T; value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   const id = useId();
-  return <div className="field"><label htmlFor={id}>{t.email}</label><input id={id} type="email" inputMode="email" autoComplete="email" maxLength={200} value={value} onChange={(e) => onChange(e.target.value)} /></div>;
+  return <div className="field"><label htmlFor={id}>{t.email}</label><input id={id} type="email" inputMode="email" autoComplete="email" autoFocus={autoFocus} maxLength={200} value={value} onChange={(e) => onChange(e.target.value)} /></div>;
 }
 
 /** Error with a link to the other page, for "account exists" and "no account". */
 function ErrorLine({ t, locale, errors, error, email }: Props & { error: unknown; email: string }) {
   if (!error) return <p className="form-error" role="alert" />;
   const code = codeOf(error);
-  const q = email ? `&email=${encodeURIComponent(email.trim())}` : "";
+  const keep = () => { typedEmail = email.trim(); };
   return (
     <p className="form-error" role="alert">
       {reason(errors, error)}
-      {code === "account_exists" && <Link className="error-link" href={`/${locale}/account?mode=login${q}`}>{t.existsLink}</Link>}
-      {code === "account_missing" && <Link className="error-link" href={`/${locale}/account?mode=register${q}`}>{t.missingLink}</Link>}
+      {code === "account_exists" && <Link className="error-link" onClick={keep} href={`/${locale}/account`}>{t.existsLink}</Link>}
+      {code === "account_missing" && <Link className="error-link" onClick={keep} href={`/${locale}/account?mode=register`}>{t.missingLink}</Link>}
     </p>
   );
 }
 
-export function AccountRegister(p: Props & { google: boolean; initialEmail?: string }) {
+export function AccountRegister(p: Props & { google: boolean }) {
   const { t, locale } = p;
-  const router = useRouter();
-  const [email, setEmail] = useState(p.initialEmail ?? "");
+  const [email, setEmail] = useState(typedEmail);
   const [news, setNews] = useState(true);
   const [stage, setStage] = useState<"email" | "code" | "password">("email");
   const [error, setError] = useState<unknown>(null);
@@ -208,8 +241,8 @@ export function AccountRegister(p: Props & { google: boolean; initialEmail?: str
     try { await start(); setStage("code"); } catch (err) { setError(err); }
     setBusy(false);
   }
-  if (stage === "code") return <CodeStep {...p} self={self} email={email.trim()} resend={start} onBack={() => setStage("email")} onVerified={(r) => (r.hasPassword ? router.refresh() : setStage("password"))} />;
-  if (stage === "password") return <SetPassword {...p} onDone={() => router.refresh()} />;
+  if (stage === "code") return <CodeStep {...p} self={self} email={email.trim()} resend={start} onBack={() => setStage("email")} onVerified={() => setStage("password")} />;
+  if (stage === "password") return <FinishPassword {...p} email={email.trim()} kind="signup" />;
   return (
     <div className="auth-box">
       {p.google && <GoogleButton t={t} locale={locale} mode="register" news={news} />}
@@ -223,51 +256,76 @@ export function AccountRegister(p: Props & { google: boolean; initialEmail?: str
   );
 }
 
-export function AccountLogin(p: Props & { google: boolean; initialEmail?: string }) {
+export function AccountLogin(p: Props & { google: boolean }) {
   const { t, locale } = p;
   const router = useRouter();
-  const [email, setEmail] = useState(p.initialEmail ?? "");
+  const [email, setEmail] = useState(typedEmail);
   const [password, setPassword] = useState("");
-  const [stage, setStage] = useState<"password" | "code">("password");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [self, setSelf] = useState(false);
-  const sendCode = async () => setSelf(Boolean((await api<{ self?: boolean }>("/api/account/login", { email: email.trim(), locale }))?.self));
+  const keep = () => { typedEmail = email.trim(); };
 
-  async function withPassword(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (!isEmail(email)) return setError(new ApiError(400, "email"));
     if (!password) return setError(new ApiError(400, "login_wrong"));
     setBusy(true);
     try {
-      await api("/api/account/password-login", { email: email.trim(), password });
+      await api("/api/account/password-login", { email: email.trim(), password, locale });
       accountChanged();
+      router.replace(`/${locale}/account`);
       router.refresh();
       return;
     } catch (err) { setError(err); }
     setBusy(false);
   }
-  async function withCode() {
-    setError(null);
-    if (!isEmail(email)) return setError(new ApiError(400, "email"));
-    setBusy(true);
-    try { await sendCode(); setStage("code"); } catch (err) { setError(err); }
-    setBusy(false);
-  }
-  if (stage === "code") return <CodeStep {...p} self={self} email={email.trim()} resend={sendCode} onBack={() => setStage("password")} onVerified={() => router.refresh()} />;
   return (
     <div className="auth-box">
       {p.google && <GoogleButton t={t} locale={locale} mode="login" />}
-      <form className="email-code" onSubmit={withPassword} noValidate>
+      <form className="email-code" onSubmit={submit} noValidate>
         <EmailField t={t} value={email} onChange={setEmail} />
         <PasswordField t={t} label={t.password} value={password} onChange={setPassword} autoComplete="current-password" />
         <ErrorLine {...p} error={error} email={email} />
+        <Link className="forgot-link" href={`/${locale}/account?mode=reset`} onClick={keep}>{t.forgot}</Link>
         <button className="btn wide" disabled={busy}>{t.signIn}</button>
-        <button type="button" className="btn ghost wide" disabled={busy} onClick={withCode}>{t.byCode}</button>
-        <p className="muted small">{t.forgot}</p>
+        <Link className="btn ghost wide" href={`/${locale}/account?mode=code`} onClick={keep}>{t.byCode}</Link>
       </form>
     </div>
+  );
+}
+
+/** Email, then the code: signing in without a password, or replacing a forgotten one. */
+export function AccountByCode(p: Props & { purpose: "login" | "reset" }) {
+  const { t, locale, purpose } = p;
+  const router = useRouter();
+  const [email, setEmail] = useState(typedEmail);
+  const [stage, setStage] = useState<"email" | "code" | "password">("email");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [self, setSelf] = useState(false);
+  const send = async () => setSelf(Boolean((await api<{ self?: boolean }>(`/api/account/${purpose}`, { email: email.trim(), locale }))?.self));
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!isEmail(email)) return setError(new ApiError(400, "email"));
+    setBusy(true);
+    try { await send(); setStage("code"); } catch (err) { setError(err); }
+    setBusy(false);
+  }
+  if (stage === "password") return <FinishPassword {...p} email={email.trim()} kind="reset" />;
+  if (stage === "code") return (
+    <CodeStep {...p} self={self} email={email.trim()} resend={send} onBack={() => setStage("email")}
+      onVerified={(r) => { if (r.next === "password") setStage("password"); else { router.replace(`/${locale}/account`); router.refresh(); } }} />
+  );
+  return (
+    <form className="email-code" onSubmit={submit} noValidate>
+      <p>{purpose === "reset" ? t.resetLead : t.codeAskLead}</p>
+      <EmailField t={t} value={email} onChange={setEmail} autoFocus />
+      <ErrorLine {...p} error={error} email={email} />
+      <button className="btn wide" disabled={busy}>{t.getCode}</button>
+    </form>
   );
 }
 
@@ -306,17 +364,8 @@ export function ConnectEmail({ token, ...p }: Props & { token: string }) {
   );
 }
 
-/** After a Google sign-up: offer a password once, with "Later". */
-export function GooglePasswordOffer(p: Omit<Props, "locale">) {
-  const router = useRouter();
-  const [open, setOpen] = useState(true);
-  const close = () => { setOpen(false); router.replace("?", { scroll: false }); router.refresh(); };
-  if (!open) return null;
-  return <div className="password-offer"><SetPassword {...p} onDone={close} onSkip={close} /></div>;
-}
-
 /** Password section of the account page: create one, or change it. */
-function PasswordPanel({ t, errors, has }: Omit<Props, "locale"> & { has: boolean }) {
+function PasswordPanel({ t, errors, locale, has }: Props & { has: boolean }) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -343,7 +392,7 @@ function PasswordPanel({ t, errors, has }: Omit<Props, "locale"> & { has: boolea
         <form className="email-code" onSubmit={submit} noValidate>
           {hasNow && <PasswordField t={t} label={t.current} value={current} onChange={setCurrent} autoComplete="current-password" />}
           <PasswordField t={t} label={hasNow ? t.fresh : t.password} value={next} onChange={setNext} autoComplete="new-password" autoFocus={!hasNow} />
-          {hasNow && <p className="muted small">{t.forgot}</p>}
+          {hasNow && <Link className="forgot-link" href={`/${locale}/account?mode=reset`}>{t.forgot}</Link>}
           <p className="form-error" role="alert">{error}</p>
           <div className="row"><button className="btn" disabled={busy}>{t.save}</button></div>
         </form>
@@ -352,16 +401,17 @@ function PasswordPanel({ t, errors, has }: Omit<Props, "locale"> & { has: boolea
   );
 }
 
-export function AccountControls({ t, errors, news, hasPassword }: Omit<Props, "locale"> & { news: boolean; hasPassword: boolean }) {
+export function AccountControls({ t, errors, locale, news, hasPassword, panel }: Props & { news: boolean; hasPassword: boolean; panel: boolean }) {
   const router = useRouter();
   const [on, setOn] = useState(news);
   return (
     <>
       <div className="account-controls">
         <label className="check"><input type="checkbox" checked={on} onChange={async (e) => { const v = e.target.checked; setOn(v); try { await api("/api/account/news", { news: v }); } catch { setOn(!v); } }} /><span>{t.newsToggle}</span></label>
-        <button type="button" className="text-btn" onClick={async () => { await api("/api/account/logout", {}); accountChanged(); router.refresh(); }}>{t.logout}</button>
+        <button type="button" className="text-btn" onClick={async () => { await api("/api/account/logout", {}); accountChanged(); router.replace(`/${locale}/account`); router.refresh(); }}>{t.logout}</button>
       </div>
-      <PasswordPanel t={t} errors={errors} has={hasPassword} />
+      {/* the panel password is not changed from the site */}
+      {!panel && <PasswordPanel t={t} errors={errors} locale={locale} has={hasPassword} />}
     </>
   );
 }

@@ -238,6 +238,18 @@ create table if not exists account_challenges (
 -- sign-in with a password (scrypt) or with Google, besides the code from the letter
 alter table accounts add column if not exists password_hash text;
 alter table accounts add column if not exists google_sub text;
+alter table account_challenges drop constraint if exists account_challenges_purpose_check;
+alter table account_challenges add constraint account_challenges_purpose_check check (purpose in ('register', 'login', 'reset'));
+-- the Email is confirmed (code or Google), the password is not chosen yet: no account exists until it is
+create table if not exists account_grants (
+  id text primary key,                 -- sha256 of the cookie value
+  kind text not null check (kind in ('signup', 'reset')),
+  email text not null,
+  google_sub text,
+  news boolean not null default false,
+  locale text not null default 'ru',
+  expires_at timestamptz not null
+);
 create unique index if not exists accounts_google_sub on accounts (google_sub) where google_sub is not null;
 create table if not exists account_sessions (
   id text primary key,                 -- sha256 of the cookie value
@@ -263,7 +275,7 @@ declare t text;
 begin
   foreach t in array array['settings','admins','login_challenges','sessions','rate_limits','services','projects',
     'content_items','socials','payment_methods','clients','orders','order_notes','messages','reviews',
-    'notifications','events','email_log','meta','accounts','account_challenges','account_sessions','newsletters','admin_invites']
+    'notifications','events','email_log','meta','accounts','account_challenges','account_sessions','newsletters','admin_invites','account_grants']
   loop execute format('alter table %I enable row level security', t); end loop;
 end $$;
 `;

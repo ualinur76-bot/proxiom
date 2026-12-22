@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword } from "./password.mjs";
 import { schema } from "./schema.mjs";
 import * as seed from "./seed-data.mjs";
 
-export const VERSION = 7;
+export const VERSION = 8;
 
 /** @param {import("postgres").Sql} sql */
 export async function migrate(sql, { log = console.log, resetAdmin = false } = {}) {

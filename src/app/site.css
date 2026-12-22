@@ -380,3 +380,10 @@ html:has(dialog[open]) { overflow: hidden; }
 .account-page.guest .or { margin: 0; }
 .account-page.guest .switch-link { margin-top: 14px; }
 .account-page.guest .muted.small { font-size: .85rem; margin: 0; }
+
+.forgot-link { justify-self: end; font-weight: 600; font-size: .92rem; color: var(--ink); text-decoration: none; padding: 4px 0; }
+.forgot-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+a.btn.wide { display: flex; align-items: center; justify-content: center; }
+.panel-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; background: var(--ink); color: #fff; padding: 22px 24px; margin: 14px 0 18px; }
+.panel-entry h2 { color: #fff; font-size: 1.3rem; margin: 0 0 4px; }
+.panel-entry p { margin: 0; color: rgb(255 255 255 / .78); max-width: 52ch; }

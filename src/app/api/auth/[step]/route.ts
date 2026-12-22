@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { checkPassword, finishChallenge, logout, startChallenge } from "@/lib/auth";
+import { checkPassword, finishChallenge, logout, pendingAdmin, startChallenge } from "@/lib/auth";
 import { emailProvider, sendLoginCode, sentToSelf } from "@/lib/email";
 import { gmailClient } from "@/lib/gmail";
 import { body, publicRoute } from "@/lib/http";
@@ -43,6 +43,18 @@ export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
     // their own Gmail (the callback accepts only the administrator's address) and get the code there
     if (gmailClient()) return { needGmail: true };
     throw new HttpError(503, "email_unavailable");
+  }
+
+  // a new code for the person who has already passed the password step
+  if (step === "resend") {
+    const admin = await pendingAdmin();
+    if (!admin) throw new HttpError(401, "code_expired");
+    await rateLimit(`resend-gap:${admin.id}`, 1, 30);
+    await rateLimit(`resend:${admin.id}`, 6, 3600);
+    const { code, remember } = await startChallenge(admin.id);
+    await remember();
+    await sendLoginCode(admin.email, code);
+    return { self: await sentToSelf(admin.email) };
   }
 
   // a team member opens the invitation link and sets the first password

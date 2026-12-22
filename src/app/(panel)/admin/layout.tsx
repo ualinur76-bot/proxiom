@@ -6,6 +6,7 @@ import { Login } from "@/components/admin/Login";
 import { Shell } from "@/components/admin/Shell";
 import { adminDict } from "@/i18n/admin";
 import { rawDict } from "@/i18n";
+import { getAccount, isPanelEmail } from "@/lib/account";
 import { getAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/content";
 import { isLocale, type Locale } from "@/lib/locale";
@@ -19,11 +20,14 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const saved = (await cookies()).get("lang")?.value;
   const locale: Locale = isLocale(saved) ? saved : "ru";
   const [admin, settings] = await Promise.all([getAdmin(), getSettings()]);
+  // came from the account page: the Email is known, only the password is left
+  const account = admin ? null : await getAccount();
+  const known = account && (await isPanelEmail(account.email)) ? account.email : "";
   return (
     <html lang={locale}>
       <body>
         <AdminProvider t={adminDict(locale)} locale={locale} status={rawDict[locale].status} methods={rawDict[locale].order.methods} team={settings.brand.teamName} email={admin?.email ?? ""} owner={admin?.owner ?? false} perms={admin?.perms ?? []}>
-          {admin ? <Shell>{children}</Shell> : <Login />}
+          {admin ? <Shell>{children}</Shell> : <Login initialEmail={known} />}
         </AdminProvider>
       </body>
     </html>

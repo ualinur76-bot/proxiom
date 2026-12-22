@@ -53,8 +53,10 @@ export async function GET(req: Request) {
     console.error("[google] sign-in failed", e);
     return back(locale, "failed");
   }
-  const { created } = await googleSignIn({ ...who, locale, news: news === "1" });
-  await logEvent("client", created ? "account_google_created" : "account_google_login", { email: who.email });
+  const next = await googleSignIn({ ...who, locale, news: news === "1" });
+  // no account yet: it is created together with its password
+  if (next === "password") return NextResponse.redirect(new URL(`/${locale}/account?mode=password`, origin), 303);
+  await logEvent("client", "account_google_login", { email: who.email });
   // "exists": registration was asked, but this Google account already had one
-  return back(locale, created ? "created" : mode === "register" ? "exists" : "in");
+  return back(locale, mode === "register" ? "exists" : "in");
 }

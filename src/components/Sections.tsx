@@ -147,14 +147,14 @@ export function ReviewsSection({ v, page }: P) {
 }
 
 export function FaqSection({ v, page }: P) {
-  const { t, faq, locale } = v;
+  const { t, faq } = v;
   if (!faq.length) return null;
   return (
     <section className="section faq" id="faq">
       {/* Google wants one marked-up copy of the questions: the page of its own */}
       {page && <script type="application/ld+json" dangerouslySetInnerHTML={ld({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.title, acceptedAnswer: { "@type": "Answer", text: f.body } })) })} />}
       <div className="wrap faq-in">
-        <div><Title page={page}>{t.faq.title}</Title>{!page && <More href={`/${locale}/faq`}>{t.pages.faqMore}</More>}</div>
+        <div><Title page={page}>{t.faq.title}</Title></div>
         <div>{faq.map((f) => <details key={f.id} name="faq"><summary>{f.title}<Icon name="plus" /></summary><p>{f.body}</p></details>)}</div>
       </div>
     </section>

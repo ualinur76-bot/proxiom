@@ -87,3 +87,5 @@ body { -webkit-user-select: none; user-select: none; } input, textarea, .db-tabl
 .member .perm-line { color: var(--steel); margin-top: 3px; line-height: 1.4; }
 .member-edit { padding: 6px 18px 18px; background: #f6f8fb; }
 .ok-note { background: #e3f4e8; color: #17532c; padding: 10px 12px; font-weight: 600; }
+
+.back-site { justify-content: center; width: 100%; text-decoration: none; }

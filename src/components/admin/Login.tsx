@@ -7,16 +7,35 @@ import { Logo } from "../Logo";
 import { useAdmin } from "./context";
 import { PanelLanguage } from "./Shell";
 
-export function Login() {
-  const { t, team, errorText } = useAdmin();
+export function Login({ initialEmail = "" }: { initialEmail?: string }) {
+  const { t, team, locale, errorText } = useAdmin();
   const [stage, setStage] = useState<"password" | "gmail" | "code" | "invite">("password");
   const [invite, setInvite] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(60);
+  useEffect(() => {
+    if (stage !== "code" || wait <= 0) return;
+    const id = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(id);
+  }, [stage, wait]);
+
+  async function resend() {
+    setBusy(true); setError("");
+    try {
+      const r = await api<{ self?: boolean }>("/api/auth/resend", {});
+      setInfo(fill(t.codeResent, { email }) + (r?.self ? `. ${t.codeSelf}` : ""));
+      setCode(""); setWait(60);
+    } catch (err) {
+      setError(errorText(err));
+      if (err instanceof ApiError && err.code === "code_expired") setStage("password");
+    }
+    setBusy(false);
+  }
 
   // a link from the team invitation: set the first password
   useEffect(() => {
@@ -49,7 +68,7 @@ export function Login() {
         const r = await api<{ needGmail?: boolean; self?: boolean } | undefined>("/api/auth/login", { email, password });
         setPassword("");
         if (r && "needGmail" in r && r.needGmail) setStage("gmail");
-        else { setStage("code"); setInfo(fill(t.codeSent, { email }) + (r?.self ? `. ${t.codeSelf}` : "")); }
+        else { setStage("code"); setWait(60); setInfo(fill(t.codeSent, { email }) + (r?.self ? `. ${t.codeSelf}` : "")); }
       } else {
         await api("/api/auth/verify", { code });
         return location.reload();
@@ -75,8 +94,8 @@ export function Login() {
         )}
         {stage === "password" && (
           <>
-            <label className="f"><span>{t.email}</span><input type="email" required autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-            <label className="f"><span>{t.password}</span><input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <label className="f"><span>{t.email}</span><input type="email" required autoComplete="username" autoFocus={!initialEmail} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <label className="f"><span>{t.password}</span><input type="password" required autoComplete="current-password" autoFocus={Boolean(initialEmail)} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           </>
         )}
         {stage === "gmail" && <p>{fill(t.gmailFirst, { email })}</p>}
@@ -90,7 +109,9 @@ export function Login() {
         {stage === "gmail"
           ? <a className="b main" href="/api/gmail/start">{t.gmailConnect}</a>
           : <button className="b main" disabled={busy}>{stage === "invite" ? t.savePassword : stage === "password" ? t.next : t.enter}</button>}
-        {stage !== "password" && stage !== "invite" && <button type="button" className="b" onClick={() => { setStage("password"); setError(""); }}>{t.backToLogin}</button>}
+        {stage === "code" && <button type="button" className="b" disabled={busy || wait > 0} onClick={resend}>{wait > 0 ? fill(t.resendWait, { s: wait }) : t.resendCode}</button>}
+        {stage === "gmail" && <button type="button" className="b" onClick={() => { setStage("password"); setError(""); }}>{t.backToLogin}</button>}
+        <a className="link back-site" href={`/${locale}`}>{t.backToSite}</a>
         <PanelLanguage />
       </form>
     </main>

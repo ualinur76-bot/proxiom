@@ -5,7 +5,7 @@ import { fill, rawDict } from "@/i18n";
 import { getSettings } from "./content";
 import { db, ensureDb } from "./db";
 import { siteUrl } from "./demo";
-import { adminUrl, renderMail, sendMail, sentToSelf } from "./email";
+import { adminUrl, codeSubject, renderMail, sendMail, sentToSelf } from "./email";
 import type { Locale } from "./locale";
 import { logEvent, notify } from "./log";
 import { chatPath, type Order } from "./orders";
@@ -16,6 +16,7 @@ import { hashPassword, verifyPassword } from "@db/password.mjs";
 const prod = process.env.NODE_ENV === "production";
 const SESSION = prod ? "__Host-px_account" : "px_account";
 const CHALLENGE = prod ? "__Host-px_acode" : "px_acode";
+const GRANT = prod ? "__Host-px_agrant" : "px_agrant";
 const DAYS = 30;
 export const FLAG = "px_in";
 // Lax, so a link from a letter opens the account already signed in
@@ -24,7 +25,22 @@ const cookie = (maxAge: number) => ({ httpOnly: true, secure: prod, sameSite: "l
 export type Account = { id: string; email: string; locale: Locale; news: boolean; has_password?: boolean };
 const dummy = hashPassword(randomToken()); // same time to answer for unknown emails
 
-type Start = { email: string; purpose: "register" | "login"; orderId?: string; news?: boolean; locale: Locale };
+/**
+ * People of the panel (the owner and the team) already have an account: the panel one. On the site they sign in
+ * with the same password, never register again, and their password cannot be changed from the site.
+ */
+export async function isPanelEmail(email: string) {
+  const [row] = await db()`select 1 from admins where email = ${email} and password_hash is not null`;
+  return Boolean(row);
+}
+/** The site-side record of a panel member (orders, news), created quietly at the first sign-in. */
+async function panelAccount(email: string, locale: Locale) {
+  const [row] = await db()<Account[]>`insert into accounts (email, locale, last_login_at) values (${email}, ${locale}, now())
+    on conflict (email) do update set last_login_at = now() returning id, email, locale, news`;
+  return { ...row, has_password: true };
+}
+
+type Start = { email: string; purpose: "register" | "login" | "reset"; orderId?: string; news?: boolean; locale: Locale };
 
 /**
  * Sends a 6-digit code. Registration refuses an Email that already has an account (except when a request is
@@ -32,27 +48,30 @@ type Start = { email: string; purpose: "register" | "login"; orderId?: string; n
  */
 export async function startCode(s: Start) {
   const sql = db();
-  const [exists] = await sql`select 1 from accounts where email = ${s.email}`;
+  const panel = await isPanelEmail(s.email);
+  const exists = panel || (await sql`select 1 from accounts where email = ${s.email}`).length > 0;
   if (s.purpose === "register" && exists && !s.orderId) throw new HttpError(409, "account_exists");
-  if (s.purpose === "login" && !exists) throw new HttpError(404, "account_missing");
+  if (s.purpose !== "register" && !exists) throw new HttpError(404, "account_missing");
+  if (s.purpose === "reset" && panel) throw new HttpError(403, "password_locked");
   const token = randomToken(), code = sixDigits(), id = sha256(token);
   await sql`delete from account_challenges where expires_at < now() or (email = ${s.email} and purpose = ${s.purpose})`;
   await sql`insert into account_challenges (id, email, purpose, order_id, news, locale, code_hash, expires_at)
             values (${id}, ${s.email}, ${s.purpose}, ${s.orderId ?? null}, ${s.news ?? false}, ${s.locale}, ${await hmac(`acode:${id}:${code}`)}, now() + interval '10 minutes')`;
   const t = rawDict[s.locale].mail;
-  const sent = await sendMail({ kind: "account_code", to: s.email, subject: `${t.accountCode} ${(await getSettings()).brand.teamName}: ${code}`, secret: true, ...(await renderMail({ title: t.accountCode, intro: t.accountCodeLead, code })) });
+  const sent = await sendMail({ kind: "account_code", to: s.email, subject: codeSubject(t.accountCodeSubject, code, (await getSettings()).brand.teamName), secret: true, ...(await renderMail({ title: t.accountCode, intro: t.accountCodeLead, code })) });
   if (!sent) throw new HttpError(503, "email_unavailable");
   (await cookies()).set(CHALLENGE, token, cookie(600));
   return { self: await sentToSelf(s.email) };
 }
 
-export async function verifyCode(code: string): Promise<Account & { created: boolean }> {
+export type Verified = { email: string; next: "done" | "password"; hasPassword: boolean };
+export async function verifyCode(code: string): Promise<Verified> {
   const jar = await cookies();
   const token = jar.get(CHALLENGE)?.value;
   if (!token) throw new HttpError(401, "code_expired");
   const id = sha256(token), sql = db();
   // counted before the comparison, so parallel guesses cannot pass the limit
-  const [c] = await sql<{ email: string; purpose: "register" | "login"; order_id: string | null; news: boolean; locale: Locale; code_hash: string }[]>`
+  const [c] = await sql<{ email: string; purpose: "register" | "login" | "reset"; order_id: string | null; news: boolean; locale: Locale; code_hash: string }[]>`
     update account_challenges set attempts = attempts + 1
     where id = ${id} and expires_at > now() and attempts < 5 returning email, purpose, order_id, news, locale, code_hash`;
   if (!c) throw new HttpError(401, "code_expired");
@@ -60,24 +79,77 @@ export async function verifyCode(code: string): Promise<Account & { created: boo
   const used = await sql`delete from account_challenges where id = ${id}`;
   if (!used.count) throw new HttpError(401, "code_expired");
 
-  let account: Account | undefined, created = false;
+  jar.delete({ name: CHALLENGE, path: "/", secure: prod });
+
+  // a new account and a forgotten password: the next step is choosing the password
+  if (c.purpose === "reset" || (c.purpose === "register" && !c.order_id)) {
+    await openGrant({ kind: c.purpose === "reset" ? "reset" : "signup", email: c.email, news: c.news, locale: c.locale });
+    return { email: c.email, next: "password", hasPassword: false };
+  }
+
+  const panel = await isPanelEmail(c.email);
+  let account: Account | undefined;
   if (c.purpose === "login") {
     [account] = await sql<Account[]>`update accounts set last_login_at = now() where email = ${c.email} returning id, email, locale, news, password_hash is not null as has_password`;
+    if (!account && panel) account = await panelAccount(c.email, c.locale);
     if (!account) throw new HttpError(401, "code_wrong");
   } else {
+    // connecting a request: the account appears at once, so the request is never left without it
     const [row] = await sql<(Account & { created: boolean })[]>`
       insert into accounts (email, locale, news, last_login_at) values (${c.email}, ${c.locale}, ${c.news}, now())
       on conflict (email) do update set news = accounts.news or excluded.news, last_login_at = now()
       returning id, email, locale, news, password_hash is not null as has_password, (xmax = 0) as created`;
     account = row;
-    created = row.created;
-    if (c.order_id) await linkOrder(account, c.order_id, created);
-    else if (created) await welcome(account);
+    await linkOrder(account, c.order_id!, row.created);
   }
-
-  jar.delete({ name: CHALLENGE, path: "/", secure: prod });
   await openSession(account.id);
-  return { ...account, created };
+  return { email: account.email, next: "done", hasPassword: panel || Boolean(account.has_password) };
+}
+
+type Grant = { kind: "signup" | "reset"; email: string; google_sub?: string | null; news: boolean; locale: Locale };
+async function openGrant(g: Grant) {
+  const sql = db(), token = randomToken();
+  await sql`delete from account_grants where expires_at < now() or (email = ${g.email} and kind = ${g.kind})`;
+  await sql`insert into account_grants (id, kind, email, google_sub, news, locale, expires_at)
+            values (${sha256(token)}, ${g.kind}, ${g.email}, ${g.google_sub ?? null}, ${g.news}, ${g.locale}, now() + interval '30 minutes')`;
+  (await cookies()).set(GRANT, token, cookie(1800));
+}
+
+/** Whose password is being chosen, for the page after Google. */
+export async function pendingSignup(): Promise<string | null> {
+  const token = (await cookies()).get(GRANT)?.value;
+  if (!token) return null;
+  await ensureDb();
+  const [g] = await db()<{ email: string }[]>`select email from account_grants where id = ${sha256(token)} and kind = 'signup' and expires_at > now()`;
+  return g?.email ?? null;
+}
+
+/** The last step of sign-up (the account is created here, with its password) and of a forgotten password. */
+export async function finishPassword(password: string) {
+  const jar = await cookies(), sql = db();
+  const token = jar.get(GRANT)?.value;
+  const hash = await hashPassword(password);
+  const [g] = token ? await sql<Grant[]>`delete from account_grants where id = ${sha256(token)} and expires_at > now() returning kind, email, google_sub, news, locale` : [];
+  jar.delete({ name: GRANT, path: "/", secure: prod });
+  if (!g) throw new HttpError(401, "step_expired");
+  // the address may have joined the panel while this page was open
+  if (await isPanelEmail(g.email)) throw new HttpError(403, g.kind === "reset" ? "password_locked" : "account_exists");
+
+  if (g.kind === "reset") {
+    const [a] = await sql<Account[]>`update accounts set password_hash = ${hash}, last_login_at = now() where email = ${g.email} returning id, email, locale, news`;
+    if (!a) throw new HttpError(404, "account_missing");
+    await sql`delete from account_sessions where account_id = ${a.id}`; // every device signs in again
+    await openSession(a.id);
+    await logEvent("client", "account_password", { email: a.email });
+    return { result: "reset" as const };
+  }
+  const [a] = await sql<Account[]>`
+    insert into accounts (email, locale, news, google_sub, password_hash, last_login_at) values (${g.email}, ${g.locale}, ${g.news}, ${g.google_sub ?? null}, ${hash}, now())
+    on conflict do nothing returning id, email, locale, news`;
+  if (!a) throw new HttpError(409, "account_exists");
+  await openSession(a.id);
+  await welcome(a);
+  return { result: "created" as const };
 }
 
 async function openSession(accountId: string) {
@@ -93,9 +165,14 @@ async function openSession(accountId: string) {
 export const PASSWORD_MIN = 8;
 
 /** Email and password. One answer for a wrong Email and a wrong password. */
-export async function passwordLogin(email: string, password: string) {
+export async function passwordLogin(email: string, password: string, locale: Locale) {
   const sql = db();
   const [a] = await sql<{ id: string; password_hash: string | null }[]>`select id, password_hash from accounts where email = ${email}`;
+  const [panel] = await sql<{ password_hash: string }[]>`select password_hash from admins where email = ${email} and password_hash is not null`;
+  if (panel) {
+    if (!(await verifyPassword(password, panel.password_hash))) throw new HttpError(401, "login_wrong");
+    return openSession((await panelAccount(email, locale)).id);
+  }
   if (!a) { await verifyPassword(password, await dummy); throw new HttpError(401, "login_wrong"); }
   if (!a.password_hash) throw new HttpError(401, "no_password");
   if (!(await verifyPassword(password, a.password_hash))) throw new HttpError(401, "login_wrong");
@@ -103,45 +180,35 @@ export async function passwordLogin(email: string, password: string) {
   await openSession(a.id);
 }
 
-/**
- * Creates or changes the password. The current one is needed, unless there is none yet or the visitor
- * proved the Email in the last 15 minutes (code or Google), which is how a forgotten password is replaced.
- */
+/** Creates or changes the password from the account page. A forgotten one is replaced through startCode("reset"). */
 export async function setPassword(account: Account, next: string, current?: string) {
+  if (await isPanelEmail(account.email)) throw new HttpError(403, "password_locked");
   const sql = db();
   const token = (await cookies()).get(SESSION)?.value ?? "";
-  const [row] = await sql<{ password_hash: string | null; fresh: boolean }[]>`
-    select a.password_hash, s.created_at > now() - interval '15 minutes' as fresh
-    from accounts a join account_sessions s on s.account_id = a.id where a.id = ${account.id} and s.id = ${sha256(token)}`;
+  const [row] = await sql<{ password_hash: string | null }[]>`select password_hash from accounts where id = ${account.id}`;
   if (!row) throw new HttpError(401, "unauthorized");
-  if (row.password_hash && !row.fresh) {
-    if (!current || !(await verifyPassword(current, row.password_hash))) throw new HttpError(401, "password_current");
-  }
+  if (row.password_hash && (!current || !(await verifyPassword(current, row.password_hash)))) throw new HttpError(401, "password_current");
   await sql`update accounts set password_hash = ${await hashPassword(next)} where id = ${account.id}`;
   // other devices signed in with the old password are signed out
   await sql`delete from account_sessions where account_id = ${account.id} and id <> ${sha256(token)}`;
   await logEvent("client", "account_password", { email: account.email });
 }
 
-/**
- * After Google confirmed the Email. Finds the account by Google id or Email, or creates one.
- * Returns what happened, so the page can say "you already had an account".
- */
-export async function googleSignIn(g: { sub: string; email: string; locale: Locale; news?: boolean }) {
+/** After Google confirmed the Email: signs in, or asks for a password first when there is no account yet. */
+export async function googleSignIn(g: { sub: string; email: string; locale: Locale; news?: boolean }): Promise<"in" | "password"> {
   const sql = db();
-  const [found] = await sql<Account[]>`
-    update accounts set google_sub = ${g.sub}, last_login_at = now()
-    where google_sub = ${g.sub} or (email = ${g.email} and google_sub is null)
-    returning id, email, locale, news, password_hash is not null as has_password`;
-  if (found) { await openSession(found.id); return { account: found, created: false }; }
-  const [account] = await sql<Account[]>`
-    insert into accounts (email, locale, news, google_sub, last_login_at) values (${g.email}, ${g.locale}, ${g.news ?? false}, ${g.sub}, now())
-    on conflict (email) do update set last_login_at = now()
-    returning id, email, locale, news, password_hash is not null as has_password, (xmax = 0) as created`;
-  const { created, ...rest } = account as Account & { created: boolean };
-  await openSession(rest.id);
-  if (created) await welcome(rest);
-  return { account: rest, created };
+  const [found] = await sql<{ id: string }[]>`update accounts set last_login_at = now() where google_sub = ${g.sub} returning id`;
+  const [same] = found ? [found] : await sql<{ id: string }[]>`
+    update accounts set google_sub = coalesce(google_sub, ${g.sub}), last_login_at = now() where email = ${g.email} returning id`;
+  if (same) { await openSession(same.id); return "in"; }
+  if (await isPanelEmail(g.email)) {
+    const a = await panelAccount(g.email, g.locale);
+    await sql`update accounts set google_sub = ${g.sub} where id = ${a.id}`;
+    await openSession(a.id);
+    return "in";
+  }
+  await openGrant({ kind: "signup", email: g.email, google_sub: g.sub, news: g.news ?? false, locale: g.locale });
+  return "password";
 }
 
 /** Registration from the header, without a request yet. */
