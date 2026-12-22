@@ -7,6 +7,7 @@ const strings = {
   email: ["Email", "Email", "Email"],
   password: ["Пароль", "Құпиясөз", "Password"],
   next: ["Получить код", "Код алу", "Get the code"],
+  codeSelf: ["Письмо ушло с этого же ящика, поэтому Gmail положил его в «Отправленные». Откройте эту папку или укажите другой отправитель в SMTP_USER", "Хат осы жәшіктен жіберілді, сондықтан Gmail оны «Жіберілгендер» қалтасына салды. Сол қалтаны ашыңыз немесе SMTP_USER-де басқа жіберушіні көрсетіңіз", "The letter left from this same mailbox, so Gmail filed it under Sent. Open that folder or set another sender in SMTP_USER"],
   codeSent: ["Код из 6 цифр отправлен на {email}", "6 таңбалы код {email} мекенжайына жіберілді", "A 6-digit code was sent to {email}"],
   code: ["Код из письма", "Хаттағы код", "Code from the email"],
   enter: ["Войти", "Кіру", "Sign in"],

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { checkPassword, finishChallenge, logout, startChallenge } from "@/lib/auth";
-import { emailProvider, sendLoginCode } from "@/lib/email";
+import { emailProvider, sendLoginCode, sentToSelf } from "@/lib/email";
 import { gmailClient } from "@/lib/gmail";
 import { body, publicRoute } from "@/lib/http";
 import { logEvent } from "@/lib/log";
@@ -29,7 +29,8 @@ export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
     await remember();
     if (provider) {
       try {
-        return void (await sendLoginCode(admin.email, code));
+        await sendLoginCode(admin.email, code);
+        return { self: await sentToSelf(admin.email) };
       } catch (e) {
         // the mailbox in Vercel refused: the password is already confirmed, so offer the Gmail button if it is set up
         if (provider !== "gmail" && gmailClient()) return { needGmail: true };

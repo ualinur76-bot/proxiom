@@ -55,6 +55,19 @@ Next.js (App Router), TypeScript, PostgreSQL, Vercel Blob, Gmail API. Работ
 
 Google покажет «Приложение не проверено»: нажмите «Дополнительно» и «Перейти». Для вашего собственного ящика проверка Google не нужна.
 
+### Вход через Google для клиентов
+
+Кнопка «Продолжить с Google» появляется сама, когда в Vercel заданы `GMAIL_CLIENT_ID` и `GMAIL_CLIENT_SECRET` (или `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET`). В Google Cloud один раз:
+
+1. https://console.cloud.google.com/apis/credentials → ваш OAuth Client (тип Web application) → **Authorized redirect URIs** → добавьте `https://proxiom.vercel.app/api/account/google` → Save.
+2. https://console.cloud.google.com/auth/audience → если статус «Testing», нажмите **Publish app**. Иначе войти смогут только адреса из списка тестировщиков. Для входа нужны только `openid`, `email`, `profile`, проверка приложения Google для них не требуется.
+
+Клиенты могут войти через Google, по коду из письма или по Email и паролю. После регистрации по коду сайт просит придумать пароль (от 8 символов, хранится как хеш scrypt). Забытый пароль: войти по коду, затем в кабинете задать новый.
+
+### Почему письмо с кодом может «не прийти»
+
+Если адрес получателя совпадает с ящиком отправителя (`SMTP_USER` / `MAIL_FROM` или подключённый Gmail), Gmail кладёт такое письмо только в «Отправленные». Сайт это замечает и пишет об этом на экране ввода кода. Надёжнее завести отдельный Gmail только для отправки писем сайта (например `proxiom.site@gmail.com`), создать для него пароль приложения и указать его в `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`. Все отправки и ошибки видны в панели, раздел «Письма».
+
 ### Google Search Console и индексация
 
 Сайт уже готов: `sitemap.xml` собирается автоматически из всех публичных страниц на трёх языках (с hreflang), `robots.txt` закрывает панель, API, чаты заявок и личный кабинет и указывает на карту сайта. У каждой страницы свои title, description, canonical, Open Graph и Twitter Card, есть разметка Schema.org: Organization, WebSite, ProfessionalService, Service, CreativeWork, FAQPage, BreadcrumbList.

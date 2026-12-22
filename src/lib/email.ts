@@ -20,6 +20,15 @@ export async function emailProvider() {
   return env.RESEND_API_KEY && env.RESEND_FROM ? ("resend" as const) : null;
 }
 
+/** The mailbox letters leave from. Gmail files a letter to that same mailbox under "Sent", not "Inbox". */
+export async function senderAddress() {
+  const provider = await emailProvider();
+  if (provider === "gmail") return (await gmailCreds().catch(() => null))?.sender ?? "";
+  if (provider === "smtp") return smtpFrom().toLowerCase();
+  return (env.RESEND_FROM ?? "").replace(/^.*<([^>]+)>.*$/, "$1").trim().toLowerCase();
+}
+export const sentToSelf = async (to: string) => to.trim().toLowerCase() === (await senderAddress());
+
 async function viaSmtp(mail: Mail, fromName: string) {
   const { createTransport } = await import("nodemailer");
   const port = Number(env.SMTP_PORT) || 465;

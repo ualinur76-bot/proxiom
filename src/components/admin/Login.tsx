@@ -32,10 +32,10 @@ export function Login() {
     setError("");
     try {
       if (stage === "password") {
-        const r = await api<{ needGmail?: boolean } | undefined>("/api/auth/login", { email, password });
+        const r = await api<{ needGmail?: boolean; self?: boolean } | undefined>("/api/auth/login", { email, password });
         setPassword("");
         if (r && "needGmail" in r && r.needGmail) setStage("gmail");
-        else { setStage("code"); setInfo(fill(t.codeSent, { email })); }
+        else { setStage("code"); setInfo(fill(t.codeSent, { email }) + (r?.self ? `. ${t.codeSelf}` : "")); }
       } else {
         await api("/api/auth/verify", { code });
         return location.reload();

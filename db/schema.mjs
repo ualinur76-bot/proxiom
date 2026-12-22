@@ -223,6 +223,10 @@ create table if not exists account_challenges (
   expires_at timestamptz not null
 );
 
+-- sign-in with a password (scrypt) or with Google, besides the code from the letter
+alter table accounts add column if not exists password_hash text;
+alter table accounts add column if not exists google_sub text;
+create unique index if not exists accounts_google_sub on accounts (google_sub) where google_sub is not null;
 create table if not exists account_sessions (
   id text primary key,                 -- sha256 of the cookie value
   account_id uuid not null references accounts(id) on delete cascade,

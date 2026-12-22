@@ -322,3 +322,35 @@ html:has(dialog[open]) { overflow: hidden; }
 .quiz-picked dt { font-size: .85rem; color: var(--steel, #5b6b86); }
 .quiz-picked dd { margin: 0; font-weight: 600; }
 .quiz-picked .text-btn { margin-top: 10px; padding: 0; font-size: .9rem; }
+
+/* sign-in and sign-up, laid out like Vercel's: one column, wide buttons, Google first */
+.auth-box, .account-login .email-code { display: grid; gap: 14px; }
+.account-login { max-width: 460px; }
+.btn.wide { width: 100%; }
+.btn-google { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; padding: 12px 20px; background: #fff; color: #1f1f1f; border: 1.5px solid #c9d2de; font-weight: 600; text-decoration: none; transition: background .15s, border-color .15s; }
+.btn-google:hover { background: #f3f6f9; border-color: #8d9bb0; }
+.btn-google:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.or { display: flex; align-items: center; gap: 14px; margin: 4px 0; color: var(--steel); font-size: .92rem; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: #d5dce6; border-radius: 0; }
+.password-box { position: relative; }
+.password-box input { width: 100%; padding-right: 54px !important; }
+.password-box .eye { position: absolute; right: 4px; top: 50%; translate: 0 -50%; width: 46px; height: 46px; display: grid; place-items: center; color: var(--steel); }
+.password-box .eye:hover { color: var(--ink); }
+.code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 56px)); gap: 8px; }
+.code-boxes input { width: 100%; aspect-ratio: 1 / 1.1; min-height: 52px; padding: 0 !important; text-align: center; font-size: 1.5rem; font-weight: 700; background: #eef2f6; border: 1.5px solid #d5dce6; user-select: text; -webkit-user-select: text; }
+.code-boxes input:nth-child(3) { margin-right: 10px; }
+.code-boxes input:focus { border-color: var(--ink); background: #fff; outline: none; }
+.code-boxes input:disabled { opacity: .6; }
+.code-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.code-links a { font-weight: 600; color: var(--ink); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.code-links .text-btn { padding-left: 0; }
+.muted.small, .small { font-size: .9rem; }
+.form-note { color: #1d6b3a; font-weight: 600; margin: 0; }
+.note-box.warn { background: #fff4d1; }
+.text-btn.later { justify-self: start; }
+.set-password h2 { font-size: 1.5rem; margin: 0; }
+.password-offer { max-width: 460px; background: #fff; padding: clamp(20px, 3vw, 32px); margin: 8px 0 24px; }
+.password-panel { margin: 28px 0 36px; max-width: 460px; } .password-panel > .btn { margin-top: 12px; }
+.password-panel h2 { font-size: 1.3rem; margin: 0 0 6px; }
+.password-panel .email-code { display: grid; gap: 12px; background: #fff; padding: 20px; margin-top: 12px; }
+@media (max-width: 420px) { .code-boxes { gap: 6px; } .code-boxes input:nth-child(3) { margin-right: 4px; } .code-boxes input { font-size: 1.3rem; min-height: 46px; } }
