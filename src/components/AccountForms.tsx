@@ -183,8 +183,8 @@ function ErrorLine({ t, locale, errors, error, email }: Props & { error: unknown
   return (
     <p className="form-error" role="alert">
       {reason(errors, error)}
-      {code === "account_exists" && <> <Link href={`/${locale}/account?mode=login${q}`}>{t.existsLink}</Link></>}
-      {code === "account_missing" && <> <Link href={`/${locale}/account?mode=register${q}`}>{t.missingLink}</Link></>}
+      {code === "account_exists" && <Link className="error-link" href={`/${locale}/account?mode=login${q}`}>{t.existsLink}</Link>}
+      {code === "account_missing" && <Link className="error-link" href={`/${locale}/account?mode=register${q}`}>{t.missingLink}</Link>}
     </p>
   );
 }

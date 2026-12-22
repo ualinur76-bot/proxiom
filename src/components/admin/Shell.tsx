@@ -10,7 +10,10 @@ import { Logo } from "../Logo";
 import { usePoll } from "../usePoll";
 import { useAdmin, useLoad } from "./context";
 
-const groups: AdminKey[][] = [["overview", "orders", "clients", "chats", "newsletter"], ["services", "projects", "reviews", "advantages", "faq"], ["contacts", "payments", "settings", "database", "logs"]];
+const groups: AdminKey[][] = [["overview", "orders", "clients", "chats", "newsletter"], ["services", "projects", "reviews", "advantages", "faq"], ["contacts", "payments", "settings", "database", "logs"], ["team", "profile"]];
+/** Sections everyone in the team sees; the rest need a ticked permission. */
+export const openSections = new Set(["overview", "profile"]);
+export const allowedTo = (owner: boolean | undefined, perms: string[] | undefined, k: string) => openSections.has(k) || Boolean(owner) || Boolean(perms?.includes(k));
 type Badges = { orders: number; chats: number; reviews: number; notifications: number };
 type Note = { id: number; kind: string; data: Record<string, string>; order_id: string | null; created_at: string; read_at: string | null };
 
@@ -50,7 +53,7 @@ function NotificationList({ count, onRead, close }: { count: number; onRead: () 
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { t, team, email, locale, fail } = useAdmin();
+  const { t, team, email, locale, fail, owner, perms } = useAdmin();
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [badges, setBadges] = useState<Badges>();
@@ -68,7 +71,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <nav>
           {groups.map((g, i) => (
             <ul key={i}>
-              {g.map((k) => {
+              {g.filter((k) => allowedTo(owner, perms, k)).map((k) => {
                 const n = badges?.[k as keyof Badges] ?? 0;
                 return <li key={k}><Link href={k === "overview" ? "/admin" : `/admin/${k}`} aria-current={section === k ? "page" : undefined}>{t[k]}{n > 0 && <i>{n}</i>}</Link></li>;
               })}

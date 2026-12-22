@@ -26,7 +26,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
   const email = typeof sp.email === "string" ? sp.email.slice(0, 200) : undefined;
   const google = googleReady();
   return (
-    <div className="wrap inner account-page">
+    <div className={`wrap inner account-page${account ? "" : " guest"}`}>
       <h1>{!account && sp.mode === "register" ? t.nav.register : !account ? t.nav.login : t.account.title}</h1>
       {sp.unsubscribed && <p className="note-box" role="status">{t.account.unsubscribed}</p>}
       {account && notice && <p className="note-box" role="status">{notice}</p>}
@@ -37,6 +37,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
             ? <AccountRegister t={t.account} errors={t.errors} locale={locale} google={google} initialEmail={email} />
             : <AccountLogin t={t.account} errors={t.errors} locale={locale} google={google} initialEmail={email} />}
           <Link className="switch-link" href={sp.mode === "register" ? `/${locale}/account` : `/${locale}/account?mode=register`}>{sp.mode === "register" ? t.account.toLogin : t.account.toRegister}</Link>
+          <Link className="admin-link" href="/admin" prefetch={false}>{t.account.adminLink}</Link>
         </div>
       ) : (
         <>

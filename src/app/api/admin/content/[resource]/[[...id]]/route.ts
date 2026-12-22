@@ -1,3 +1,4 @@
+import { needArea } from "@/lib/auth";
 import { del } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { db, json } from "@/lib/db";
@@ -23,13 +24,15 @@ async function cleanBlob(urls: string[]) {
   }
 }
 
-export const GET = adminRoute<P>(async (_req, p) => {
+export const GET = adminRoute<P>(async (_req, p, admin) => {
+  needArea(admin, p.resource);
   const { table, kind } = open(p);
   const sql = db();
   return sql`select * from ${sql(table)} ${kind ? sql`where kind = ${kind}` : sql``} order by sort, id`.then((r) => [...r]);
 });
 
 export const POST = adminRoute<P>(async (req, p, admin) => {
+  needArea(admin, p.resource);
   const { name, table, kind } = open(p);
   const row = columns(await body(req, resourceSchemas[name]));
   const sql = db();
@@ -40,6 +43,7 @@ export const POST = adminRoute<P>(async (req, p, admin) => {
 });
 
 export const PUT = adminRoute<P>(async (req, p, admin) => {
+  needArea(admin, p.resource);
   const { name, table, id } = open(p);
   if (!id) throw new HttpError(404, "not_found");
   const row = columns(await body(req, resourceSchemas[name]));
@@ -56,6 +60,7 @@ export const PUT = adminRoute<P>(async (req, p, admin) => {
 });
 
 export const DELETE = adminRoute<P>(async (_req, p, admin) => {
+  needArea(admin, p.resource);
   const { name, table, id } = open(p);
   if (!id) throw new HttpError(404, "not_found");
   const sql = db();

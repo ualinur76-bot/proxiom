@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword } from "./password.mjs";
 import { schema } from "./schema.mjs";
 import * as seed from "./seed-data.mjs";
 
-export const VERSION = 6;
+export const VERSION = 7;
 
 /** @param {import("postgres").Sql} sql */
 export async function migrate(sql, { log = console.log, resetAdmin = false } = {}) {
@@ -65,7 +65,9 @@ export async function migrate(sql, { log = console.log, resetAdmin = false } = {
         const hash = await hashPassword(password);
         const [same] = await tx`select id from admins where email = ${adminEmail}`;
         const admins = await tx`select id from admins order by created_at`;
-        if (!same && admins.length === 1) await tx`update admins set email = ${adminEmail} where id = ${admins[0].id}`; // email changed in Vercel
+        const owners = await tx`select id from admins where is_owner order by created_at`;
+        const old = owners[0] ?? (admins.length === 1 ? admins[0] : null);
+        if (!same && old) await tx`update admins set email = ${adminEmail} where id = ${old.id}`; // email changed in Vercel
         await tx`insert into admins (email, password_hash) values (${adminEmail}, ${hash})
                  on conflict (email) do update set password_hash = excluded.password_hash`;
         await tx`delete from sessions where admin_id in (select id from admins where email = ${adminEmail})`;
@@ -74,6 +76,8 @@ export async function migrate(sql, { log = console.log, resetAdmin = false } = {
         if (st && !st.value.notifyTo) await tx`update settings set value = jsonb_set(value, '{notifyTo}', ${tx.json(adminEmail)}) where key = 'mail'`;
         log("[migrate] administrator is ready: " + adminEmail);
       }
+      // the Vercel administrator is the owner; invited members keep only their ticked sections
+      await tx`update admins set is_owner = (email = ${adminEmail}) where is_owner <> (email = ${adminEmail})`;
     }
   });
 }

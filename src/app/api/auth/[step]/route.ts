@@ -5,6 +5,7 @@ import { gmailClient } from "@/lib/gmail";
 import { body, publicRoute } from "@/lib/http";
 import { logEvent } from "@/lib/log";
 import { clientIp, HttpError, rateLimit } from "@/lib/security";
+import { acceptInvite, inviteInfo } from "@/lib/team";
 
 const login = z.object({ email: z.string().trim().toLowerCase().max(200), password: z.string().min(1).max(200) });
 const verify = z.object({ code: z.string().trim().regex(/^\d{6}$/) });
@@ -42,6 +43,15 @@ export const POST = publicRoute<{ step: string }>(async (req, { step }) => {
     // their own Gmail (the callback accepts only the administrator's address) and get the code there
     if (gmailClient()) return { needGmail: true };
     throw new HttpError(503, "email_unavailable");
+  }
+
+  // a team member opens the invitation link and sets the first password
+  if (step === "invite-info" || step === "invite") {
+    await rateLimit(`invite-ip:${ip}`, 20, 900);
+    const r = await body(req, z.object({ token: z.string().min(20).max(100), password: z.string().min(12).max(200).optional() }));
+    if (step === "invite-info") return inviteInfo(r.token);
+    if (!r.password) throw new HttpError(400, "validation", ["next"]);
+    return acceptInvite(r.token, r.password);
   }
 
   if (step === "verify") {

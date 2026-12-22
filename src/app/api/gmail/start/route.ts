@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getAdmin, pendingAdmin } from "@/lib/auth";
+import { can, getAdmin, pendingAdmin } from "@/lib/auth";
 import { ensureDb, db } from "@/lib/db";
 import { authUrl, gmailClient } from "@/lib/gmail";
 import { randomToken, sha256 } from "@/lib/security";
@@ -13,7 +13,10 @@ export async function GET(req: Request) {
   const origin = new URL(req.url).origin;
   const back = (q: string) => NextResponse.redirect(new URL(`/admin?gmail=${q}`, origin), 303);
   if (!gmailClient()) return back("no_client");
-  const admin = await getAdmin();
+  const signed = await getAdmin();
+  // changing the mailbox from the panel is a settings right
+  const admin = signed && can(signed, "settings") ? signed : null;
+  if (signed && !admin) return back("forbidden");
   const pending = admin ? null : await pendingAdmin();
   const who = admin ?? pending;
   if (!who) return back("expired");

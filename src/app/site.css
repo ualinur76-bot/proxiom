@@ -354,3 +354,29 @@ html:has(dialog[open]) { overflow: hidden; }
 .password-panel h2 { font-size: 1.3rem; margin: 0 0 6px; }
 .password-panel .email-code { display: grid; gap: 12px; background: #fff; padding: 20px; margin-top: 12px; }
 @media (max-width: 420px) { .code-boxes { gap: 6px; } .code-boxes input:nth-child(3) { margin-right: 4px; } .code-boxes input { font-size: 1.3rem; min-height: 46px; } }
+
+/* signed-out account page: one neat centred column */
+.account-page.guest { max-width: 540px; margin-inline: auto; padding-top: clamp(28px, 6vw, 72px); }
+.account-page.guest > h1 { text-align: center; font-size: clamp(2.2rem, 5vw, 3.2rem); margin: 0 0 22px; }
+.account-page.guest .note-box { text-align: center; }
+.account-page.guest .account-login { max-width: none; margin: 0; padding: clamp(22px, 4vw, 36px); box-shadow: 0 18px 50px rgb(14 26 51 / .08); }
+.account-page.guest .switch-link { display: block; text-align: center; margin-top: 20px; }
+.account-page.guest .email-code > p:not(.form-error):not(.note-box), .account-page.guest .muted.small { text-align: center; }
+.account-page.guest .check { justify-content: center; }
+.admin-link { display: block; text-align: center; margin-top: 10px; font-size: .88rem; color: var(--steel); text-decoration: none; }
+.admin-link:hover { color: var(--ink); }
+.form-error .error-link { display: block; margin-top: 6px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.form-error:empty { display: none; }
+.code-boxes { justify-content: center; }
+.code-links { justify-content: center; }
+/* compact, so the whole form fits on one screen */
+.account-page.guest { padding-top: clamp(12px, 2.5vh, 28px); padding-bottom: 28px; }
+.account-page.guest > h1 { font-size: clamp(1.9rem, 3.4vw, 2.5rem); margin-bottom: 14px; }
+.account-page.guest .account-login { padding: clamp(20px, 3vw, 28px); }
+.account-page.guest .auth-box, .account-page.guest .email-code { gap: 10px; }
+.account-page.guest .field label { margin-bottom: 4px; }
+.account-page.guest .field input { min-height: 48px; padding-block: 10px; }
+.account-page.guest .btn, .account-page.guest .btn-google { min-height: 50px; padding-block: 10px; }
+.account-page.guest .or { margin: 0; }
+.account-page.guest .switch-link { margin-top: 14px; }
+.account-page.guest .muted.small { font-size: .85rem; margin: 0; }

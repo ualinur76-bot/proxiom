@@ -1,7 +1,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { rawDict } from "@/i18n";
-import { changePassword } from "@/lib/auth";
+import { changePassword, needArea, PERMS } from "@/lib/auth";
+import { inviteMember, listTeam } from "@/lib/team";
+import { emailField } from "@/lib/order-form";
 import { getSettings } from "@/lib/content";
 import { db, json } from "@/lib/db";
 import { emailProvider, renderMail, sendMail } from "@/lib/email";
@@ -85,11 +87,13 @@ async function chats(q: URLSearchParams) {
     order by l.created_at desc limit 200`.then((r) => [...r]);
 }
 
-export const GET = adminRoute<P>(async (req, { section }) => {
+export const GET = adminRoute<P>(async (req, { section }, admin) => {
+  needArea(admin, section);
   const q = new URL(req.url).searchParams, sql = db();
   switch (section) {
     case "overview": return overview();
     case "badges": return badges();
+    case "team": return { members: await listTeam(), me: { id: admin.id, owner: admin.owner, perms: admin.owner ? PERMS : admin.perms } };
     case "orders": return orders(q);
     case "clients": return clients(q);
     case "chats": return chats(q);
@@ -104,12 +108,15 @@ export const GET = adminRoute<P>(async (req, { section }) => {
   throw new HttpError(404, "not_found");
 });
 
+const member = z.object({ name: z.string().trim().max(80).default(""), perms: z.array(z.enum(PERMS)).max(PERMS.length) });
 const password = z.object({ current: z.string().min(1).max(200), next: z.string().min(12).max(200) });
 
 export const POST = adminRoute<P>(async (req, { section }, admin) => {
+  needArea(admin, section);
   const sql = db();
   switch (section) {
     case "upload": return uploadImage(req, admin.email);
+    case "team": return inviteMember(admin, await body(req, member.extend({ email: emailField })));
     case "newsletter": return sendNewsletter(await body(req, letter), admin.email);
     case "notifications": return void (await sql`update notifications set read_at = now() where read_at is null`);
     case "password": {
@@ -140,6 +147,7 @@ export const POST = adminRoute<P>(async (req, { section }, admin) => {
 });
 
 export const PUT = adminRoute<P>(async (req, { section }, admin) => {
+  needArea(admin, section);
   if (section !== "settings") throw new HttpError(404, "not_found");
   const { key, value } = await body(req, z.object({ key: z.enum(Object.keys(settingsSchemas) as [SettingsKey, ...SettingsKey[]]), value: z.unknown() }));
   const clean = settingsSchemas[key].parse(value);

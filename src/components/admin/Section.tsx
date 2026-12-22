@@ -7,10 +7,15 @@ import { Logs, Reviews } from "./Lists";
 import { Overview } from "./Overview";
 import { PaymentNote, Settings } from "./Settings";
 import { Database, Newsletter } from "./Data";
+import { allowedTo } from "./Shell";
+import { Profile, Team } from "./Team";
 
 export function Section({ section, id }: { section: string; id?: string }) {
-  const { t } = useAdmin();
+  const { t, owner, perms } = useAdmin();
+  if (!allowedTo(owner, perms, section)) return <p className="box muted">{t.noAccess}</p>;
   switch (section) {
+    case "team": return <Team />;
+    case "profile": return <Profile />;
     case "overview": return <Overview />;
     case "orders": return id ? <OrderCard key={id} id={id} /> : <Orders />;
     case "clients": return <Clients />;

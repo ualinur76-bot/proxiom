@@ -5,7 +5,7 @@ import type { AdminDict, AdminKey } from "@/i18n/admin";
 import { api, ApiError } from "@/lib/client";
 import { fill, intl, type Locale } from "@/lib/locale";
 
-type Base = { t: AdminDict; locale: Locale; status: Dict["status"]; methods: Dict["order"]["methods"]; team: string; email: string };
+type Base = { t: AdminDict; locale: Locale; status: Dict["status"]; methods: Dict["order"]["methods"]; team: string; email: string; owner?: boolean; perms?: string[] };
 type Ask = { text: string; action: string; run: () => Promise<unknown>; danger?: boolean };
 type Value = Base & {
   toast: (text: string, bad?: boolean) => void;

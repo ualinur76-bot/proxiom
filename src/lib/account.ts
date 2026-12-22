@@ -40,7 +40,7 @@ export async function startCode(s: Start) {
   await sql`insert into account_challenges (id, email, purpose, order_id, news, locale, code_hash, expires_at)
             values (${id}, ${s.email}, ${s.purpose}, ${s.orderId ?? null}, ${s.news ?? false}, ${s.locale}, ${await hmac(`acode:${id}:${code}`)}, now() + interval '10 minutes')`;
   const t = rawDict[s.locale].mail;
-  const sent = await sendMail({ kind: "account_code", to: s.email, subject: `${t.accountCode}: ${code}`, secret: true, ...(await renderMail({ title: t.accountCode, intro: t.accountCodeLead, code })) });
+  const sent = await sendMail({ kind: "account_code", to: s.email, subject: `${t.accountCode} ${(await getSettings()).brand.teamName}: ${code}`, secret: true, ...(await renderMail({ title: t.accountCode, intro: t.accountCodeLead, code })) });
   if (!sent) throw new HttpError(503, "email_unavailable");
   (await cookies()).set(CHALLENGE, token, cookie(600));
   return { self: await sentToSelf(s.email) };

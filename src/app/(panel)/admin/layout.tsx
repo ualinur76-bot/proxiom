@@ -22,7 +22,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   return (
     <html lang={locale}>
       <body>
-        <AdminProvider t={adminDict(locale)} locale={locale} status={rawDict[locale].status} methods={rawDict[locale].order.methods} team={settings.brand.teamName} email={admin?.email ?? ""}>
+        <AdminProvider t={adminDict(locale)} locale={locale} status={rawDict[locale].status} methods={rawDict[locale].order.methods} team={settings.brand.teamName} email={admin?.email ?? ""} owner={admin?.owner ?? false} perms={admin?.perms ?? []}>
           {admin ? <Shell>{children}</Shell> : <Login />}
         </AdminProvider>
       </body>

@@ -15,6 +15,18 @@ create table if not exists admins (
   created_at timestamptz not null default now()
 );
 
+-- team: the owner (ADMIN_EMAIL) can do everything, invited members only the ticked sections
+alter table admins alter column password_hash drop not null;
+alter table admins add column if not exists is_owner boolean not null default false;
+alter table admins add column if not exists perms text[] not null default '{}';
+alter table admins add column if not exists name text not null default '';
+create table if not exists admin_invites (
+  id text primary key,                 -- sha256 of the token in the link
+  admin_id uuid not null references admins(id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists login_challenges (
   id text primary key,                 -- sha256 of the cookie value
   admin_id uuid not null references admins(id) on delete cascade,
@@ -251,7 +263,7 @@ declare t text;
 begin
   foreach t in array array['settings','admins','login_challenges','sessions','rate_limits','services','projects',
     'content_items','socials','payment_methods','clients','orders','order_notes','messages','reviews',
-    'notifications','events','email_log','meta','accounts','account_challenges','account_sessions','newsletters']
+    'notifications','events','email_log','meta','accounts','account_challenges','account_sessions','newsletters','admin_invites']
   loop execute format('alter table %I enable row level security', t); end loop;
 end $$;
 `;

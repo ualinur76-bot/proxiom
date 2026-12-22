@@ -120,20 +120,23 @@ export async function renderMail(o: { title: string; intro?: string; rows?: [str
   const contact = (await db()<{ label: string }[]>`select label from socials where published and url <> '' order by sort, label`).map((r) => r.label);
   const font = "font-family:Geologica,'Segoe UI',Arial,sans-serif";
   const rows = (o.rows ?? []).filter(([, v]) => v);
-  const html = `<!doctype html><html><body style="margin:0;background:#e4eaf1;${font};color:#0e1a33">
+  // the code is the first text of the letter, so Gmail shows it in the preview line and offers "Copy code"
+  const preview = o.code ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.code)} ${esc(o.title)}${"&nbsp;&zwnj;".repeat(40)}</div>` : "";
+  const digits = o.code ? o.code.split("").map((d) => `<td style="width:46px;height:56px;background:#eef2f6;border:1px solid #d5dde7;text-align:center;font-size:30px;font-weight:800;color:#0e1a33">${esc(d)}</td>`).join('<td style="width:8px"></td>') : "";
+  const html = `<!doctype html><html><body style="margin:0;background:#e4eaf1;${font};color:#0e1a33">${preview}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e4eaf1"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff">
 <tr><td style="background:#0e1a33;padding:22px 32px;color:#ffffff;font-size:20px;font-weight:800;letter-spacing:.5px">${esc(brand.teamName).replace("X", '<span style="color:#ffce1f">X</span>')}</td></tr>
 <tr><td style="padding:32px"><h1 style="margin:0 0 14px;font-size:24px;line-height:1.25">${esc(o.title)}</h1>
+${o.code ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 22px"><tr>${digits}</tr></table>` : ""}
 ${o.intro ? `<p style="margin:0 0 20px;font-size:16px;line-height:1.55;white-space:pre-line">${esc(o.intro)}</p>` : ""}
-${o.code ? `<p style="margin:0 0 20px;font-size:38px;font-weight:800;letter-spacing:10px">${esc(o.code)}</p>` : ""}
 ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">${rows
     .map(([k, v]) => `<tr><td style="padding:11px 16px 11px 0;border-top:1px solid #d5dde7;color:#526380;font-size:14px;vertical-align:top;width:150px">${esc(k)}</td><td style="padding:11px 0;border-top:1px solid #d5dde7;font-size:15px;line-height:1.5;white-space:pre-line;word-break:break-word">${esc(v)}</td></tr>`)
     .join("")}</table>` : ""}
 ${o.button ? `<a href="${esc(o.button.url)}" style="display:inline-block;background:#ffce1f;color:#0e1a33;font-size:16px;font-weight:700;text-decoration:none;padding:14px 24px">${esc(o.button.label)}</a>` : ""}
 </td></tr><tr><td style="padding:18px 32px;background:#f4f7fa;color:#526380;font-size:13px;line-height:1.6">${o.footer ? `${esc(o.footer)}<br>` : ""}${[brand.teamName, ...contact].map(esc).join("<br>")}${o.unsubscribe ? `<br><br><a href="${esc(o.unsubscribe.url)}" style="color:#526380">${esc(o.unsubscribe.label)}</a>` : ""}</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [o.title, o.intro, o.code, ...rows.map(([k, v]) => `${k}: ${v}`), o.button && `${o.button.label}: ${o.button.url}`, o.footer, [brand.teamName, ...contact].join(", "), o.unsubscribe && `${o.unsubscribe.label}: ${o.unsubscribe.url}`].filter(Boolean).join("\n\n");
+  const text = [o.code && `${o.code}`, o.title, o.intro, ...rows.map(([k, v]) => `${k}: ${v}`), o.button && `${o.button.label}: ${o.button.url}`, o.footer, [brand.teamName, ...contact].join(", "), o.unsubscribe && `${o.unsubscribe.label}: ${o.unsubscribe.url}`].filter(Boolean).join("\n\n");
   return { html, text };
 }
 
@@ -141,6 +144,6 @@ export const adminUrl = (path: string) => `${siteUrl()}/admin/${path}`;
 
 export async function sendLoginCode(to: string, code: string) {
   const t = (await import("@/i18n")).rawDict[(await getSettings()).mail.locale].mail;
-  const error = await trySend({ kind: "login_code", to, subject: t.codeTitle, secret: true, ...(await renderMail({ title: t.codeTitle, intro: t.codeLead, code })) });
+  const error = await trySend({ kind: "login_code", to, subject: `${t.codeTitle} ${(await getSettings()).brand.teamName}: ${code}`, secret: true, ...(await renderMail({ title: t.codeTitle, intro: t.codeLead, code })) });
   if (error) throw new HttpError(503, reason(error));
 }

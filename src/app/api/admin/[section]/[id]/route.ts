@@ -1,3 +1,4 @@
+import { needArea } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -9,6 +10,8 @@ import { messageSchema, quizAnswers, statuses, text } from "@/lib/order-form";
 import { addMessage, chatPath, getOrder, readMessages, setStatus } from "@/lib/orders";
 import { HttpError } from "@/lib/security";
 import { siteUrl } from "@/lib/demo";
+import { removeMember, resendInvite, updateMember } from "@/lib/team";
+import { PERMS } from "@/lib/auth";
 
 type P = { section: string; id: string };
 
@@ -20,13 +23,16 @@ async function orderDetails(id: string) {
   return { ...order, notes: [...notes], quizText, chatUrl: siteUrl() + (await chatPath(order)) };
 }
 
-export const GET = adminRoute<P>(async (_req, { section, id }) => {
+export const GET = adminRoute<P>(async (_req, { section, id }, admin) => {
+  needArea(admin, section);
   if (section === "orders") return orderDetails(uuid(id));
   if (section === "chats") return { order: await orderDetails(uuid(id)), messages: await readMessages(id, "admin") };
   throw new HttpError(404, "not_found");
 });
 
 export const POST = adminRoute<P>(async (req, { section, id }, admin) => {
+  needArea(admin, section);
+  if (section === "team") return resendInvite(admin, uuid(id));
   const order = await getOrder(uuid(id));
   if (section === "chats") {
     await addMessage(order, "admin", (await body(req, messageSchema)).body);
@@ -43,6 +49,11 @@ export const POST = adminRoute<P>(async (req, { section, id }, admin) => {
 const orderPatch = z.object({ status: z.enum(statuses).optional(), payment_visible: z.boolean().optional(), resetLink: z.literal(true).optional() });
 
 export const PATCH = adminRoute<P>(async (req, { section, id }, admin) => {
+  needArea(admin, section);
+  if (section === "team") {
+    const m = await body(req, z.object({ name: z.string().trim().max(80).default(""), perms: z.array(z.enum(PERMS)).max(PERMS.length) }));
+    return updateMember(admin, uuid(id), m);
+  }
   const sql = db();
   uuid(id);
   if (section === "orders") {
@@ -70,6 +81,8 @@ export const PATCH = adminRoute<P>(async (req, { section, id }, admin) => {
 });
 
 export const DELETE = adminRoute<P>(async (_req, { section, id }, admin) => {
+  needArea(admin, section);
+  if (section === "team") return removeMember(admin, uuid(id));
   const sql = db();
   uuid(id);
   if (section === "orders") {

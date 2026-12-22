@@ -73,3 +73,17 @@ body { -webkit-user-select: none; user-select: none; } input, textarea, .db-tabl
 .db-table td { padding: 8px 12px; border-top: 1px solid var(--line); white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
 .db-table tbody tr:hover { background: #f6f8fb; }
 .quiz-answers { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgb(14 26 51 / .12); } .quiz-answers h3 { font-size: 1rem; margin: 0 0 10px; }
+
+/* team and access */
+.perm-grid { border: 0; padding: 0; margin: 4px 0 14px; }
+.perm-grid legend { margin-bottom: 8px; }
+.perm-actions { display: flex; gap: 16px; margin-bottom: 6px; }
+.perm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 18px; }
+.tick { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-weight: 550; }
+.tick input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; cursor: pointer; }
+.perm-list .tick[data-off] { opacity: .45; cursor: not-allowed; }
+.member + .member { border-top: 1px solid var(--line); }
+.member .item small { display: block; }
+.member .perm-line { color: var(--steel); margin-top: 3px; line-height: 1.4; }
+.member-edit { padding: 6px 18px 18px; background: #f6f8fb; }
+.ok-note { background: #e3f4e8; color: #17532c; padding: 10px 12px; font-weight: 600; }
